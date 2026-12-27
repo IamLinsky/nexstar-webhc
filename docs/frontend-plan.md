@@ -296,7 +296,7 @@ Inputs: scope (660 mm, 102 mm), the eyepiece list, and the object's angular size
 Eyepieces on hand:
 - **SVBONY SV135 7–21 mm zoom**, AFOV 40° (at 21 mm) to 60° (at 7 mm): 31× to 94×, true field
   1.27° to 0.64°. This is the workhorse.
-- **H12.5 mm** (came with the thrift-store scope; "H" = Huygens, a simple old two-lens design;
+- **H12.5 mm**, 1.25" barrel (came with the thrift-store scope; "H" = Huygens, a simple old two-lens design;
   AFOV assumed ~40°): 53×, true field ~0.76°. Usable, but the zoom is sharper at the same
   power, so the advisor recommends zoom settings and only lists the H12.5 as an alternative.
 - The app keeps a general warning for any eyepiece above ~204× (2× aperture), in case one is
@@ -465,5 +465,4 @@ Still open:
 2. **Child's age / reading level:** starting or early elementary (to confirm). This drives the
    wording of facts (very short sentences, read-aloud option?).
 3. **Light-pollution source:** pick and check the licence of an atlas (§5.9).
-4. **The H12.5 mm's barrel size** (0.965" or 1.25") and any field-of-view marking, to refine
-   its FoV circle (assumed ~40°).
+4. **The H12.5 mm's field of view:** any marking would refine its FoV circle (assumed ~40°).
