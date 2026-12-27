@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8" /><title>protocol tests</title>
+<style>body{font:14px ui-monospace,Consolas,monospace;background:#111;color:#ddd;padding:12px}.pass{color:#5c5}.fail{color:#e55}</style>
+</head>
+<body>
+<h3>AUX protocol unit tests</h3>
+<pre id="out"></pre>
+<script type="module">
+import * as P from '../src/nexstar/protocol.js';
+const out = document.getElementById('out');
+let pass = 0, fail = 0;
+function t(name, fn) {
+  try { fn(); pass++; out.innerHTML += `<span class="pass">PASS</span> ${name}\n`; }
+  catch (e) { fail++; out.innerHTML += `<span class="fail">FAIL</span> ${name}: ${e.message}\n`; }
+}
+const eq = (a, b) => { const A = JSON.stringify(Array.from(a)), B = JSON.stringify(Array.from(b)); if (A !== B) throw new Error(`${A} != ${B}`); };
+const is = (a, b) => { if (a !== b) throw new Error(`${a} !== ${b}`); };
+
+t('encode matches Wayne Holder capture (HC→ALT MOVE_POS 9)', () =>
+  eq(P.encode(0x0d, 0x11, 0x24, [9]), P.parseHex('3B 04 0D 11 24 09 B1')));
+t('encode matches ack capture', () =>
+  eq(P.encode(0x11, 0x0d, 0x24, [1]), P.parseHex('3B 04 11 0D 24 01 B9')));
+t('checksum makes LEN..CHK sum to zero', () => {
+  const f = P.encode(0x20, 0x10, 0x02, [0x12, 0x34, 0x56]);
+  is(f.slice(1).reduce((a, b) => (a + b) & 0xff, 0), 0);
+});
+t('GET_VERSION frame', () => eq(P.encode(0x20, 0x10, 0xfe), P.parseHex('3B 03 20 10 FE CF')));
+t('parser decodes back-to-back frames split across chunks', () => {
+  const p = new P.FrameParser();
+  const a = P.encode(0x0d, 0x11, 0x24, [9]), b = P.encode(0x11, 0x0d, 0x24, [1]);
+  const all = [...a, ...b];
+  const r1 = p.push(all.slice(0, 5)); is(r1.frames.length, 0);
+  const r2 = p.push(all.slice(5)); is(r2.frames.length, 2);
+  is(r2.frames[1].src, 0x11); eq(r2.frames[1].data, [1]);
+});
+t('parser skips junk and reports it', () => {
+  const p = new P.FrameParser();
+  const r = p.push([0x00, 0xff, ...P.encode(0x10, 0x20, 0xfe, [7, 11])]);
+  is(r.frames.length, 1); eq(r.junk[0], [0x00, 0xff]); eq(r.frames[0].data, [7, 11]);
+});
+t('parser rejects bad checksum and resyncs on following frame', () => {
+  const p = new P.FrameParser();
+  const bad = [...P.encode(0x10, 0x20, 0x01, [1, 2, 3])]; bad[bad.length - 1] ^= 0x55;
+  const r = p.push([...bad, ...P.encode(0x11, 0x20, 0x01, [4, 5, 6])]);
+  is(r.bad.length, 1); is(r.frames.length, 1); is(r.frames[0].src, 0x11);
+});
+t('parser handles 0x3B inside payload', () => {
+  const p = new P.FrameParser();
+  const r = p.push(P.encode(0x10, 0x20, 0x01, [0x3b, 0x3b, 0x3b]));
+  is(r.frames.length, 1); eq(r.frames[0].data, [0x3b, 0x3b, 0x3b]);
+});
+t('position conversions', () => {
+  is(P.degToPos(90), 0x400000); is(P.degToPos(360), 0); is(P.degToPos(-90), 0xc00000);
+  is(P.posToDeg(0x800000), 180); is(P.posToSignedDeg(0xc00000), -90);
+  eq(P.posToBytes(0x123456), [0x12, 0x34, 0x56]); eq(P.posToBytes(-1), [0xff, 0xff, 0xff]);
+  is(P.bytesToPos([0xff, 0xff, 0xff]), 0xffffff);
+  is(P.degToPos(22.5), 0x100000);
+});
+t('describe', () => {
+  const f = new P.FrameParser().push(P.encode(0x10, 0x20, 0x01, [0x40, 0, 0])).frames[0];
+  if (!P.describe(f).includes('90.0000°')) throw new Error(P.describe(f));
+});
+
+out.innerHTML += `\n${pass} passed, ${fail} failed\n`;
+document.title = fail ? `FAIL ${fail}` : `PASS ${pass}`;
+window.__results = { pass, fail };
+</script>
+</body>
+</html>

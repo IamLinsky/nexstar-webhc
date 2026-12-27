@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NexStar AUX bus test</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>NexStar AUX bus test</h1>
+    <div id="support" class="note"></div>
+  </header>
+
+  <main>
+    <section id="conn">
+      <h2>1 · Connection</h2>
+      <div class="row">
+        <button id="btnConnect" class="primary">Connect…</button>
+        <button id="btnDisconnect" disabled>Disconnect</button>
+        <span id="connState" class="pill off">disconnected</span>
+      </div>
+      <details>
+        <summary>Settings</summary>
+        <div class="grid">
+          <label>Our address
+            <select id="optSrc">
+              <option value="32">0x20 APP / PC</option>
+              <option value="13">0x0D NexStar+ HC</option>
+              <option value="4">0x04 NexStar HC</option>
+            </select>
+          </label>
+          <label>BUSY driven by
+            <select id="optBusyOut">
+              <option value="dtr">DTR (header pin)</option>
+              <option value="rts">RTS (side pad)</option>
+              <option value="none">none (not wired)</option>
+            </select>
+          </label>
+          <label><input type="checkbox" id="optSenseBusy" checked /> CTS wired to BUSY (wait for free bus)</label>
+          <label>Stop bits
+            <select id="optStopBits"><option value="2">2 (8N2, spec)</option><option value="1">1 (8N1)</option></select>
+          </label>
+          <label>Echo timeout ms <input type="number" id="optEchoMs" value="80" min="10" max="1000" /></label>
+          <label>Reply timeout ms <input type="number" id="optReplyMs" value="400" min="50" max="3000" /></label>
+          <label>Retries <input type="number" id="optRetries" value="2" min="0" max="5" /></label>
+        </div>
+        <p class="note">Stop bits apply on next connect. Tip: set the FTDI latency timer to 1&nbsp;ms (Device Manager → Ports → USB Serial Port → Port Settings → Advanced) for snappier echoes.</p>
+      </details>
+      <div class="row signals">
+        <span>Lines:</span>
+        <span id="sigCTS" class="pill">CTS ?</span>
+        <span id="sigBus" class="pill">bus ?</span>
+        <span id="stats" class="mono"></span>
+      </div>
+    </section>
+
+    <section id="bench">
+      <h2>2 · Bench self-test <small>(adapter + interface circuit, mount NOT connected)</small></h2>
+      <div class="row">
+        <button id="btnLoopback">Data echo test</button>
+        <button id="btnBusyLoop">BUSY / CTS test</button>
+      </div>
+      <div id="benchResult" class="result"></div>
+    </section>
+
+    <section id="probe">
+      <h2>3 · Probe mount <small>(GET_VERSION to each address)</small></h2>
+      <div class="row">
+        <button id="btnProbeMC" class="primary">Probe AZM + ALT</button>
+        <button id="btnProbeAll">Scan common addresses</button>
+      </div>
+      <table id="probeTable"><thead><tr><th>Address</th><th>Device</th><th>Reply</th></tr></thead><tbody></tbody></table>
+    </section>
+
+    <section id="pos">
+      <h2>4 · Position</h2>
+      <div class="row">
+        <button id="btnGetPos">Read positions</button>
+        <label><input type="checkbox" id="chkPoll" /> poll (2 Hz)</label>
+        <button id="btnZero">Set both to 0</button>
+      </div>
+      <div class="posgrid">
+        <div><span class="lbl">AZM</span> <span id="posAzm" class="big mono">—</span> <span id="posAzmRaw" class="mono dim"></span></div>
+        <div><span class="lbl">ALT</span> <span id="posAlt" class="big mono">—</span> <span id="posAltRaw" class="mono dim"></span></div>
+      </div>
+    </section>
+
+    <section id="move">
+      <h2>5 · Manual move <small>(hold to move, release to stop)</small></h2>
+      <p class="warn">Watch the telescope while testing. The GT has no software limits here: keep the tube clear of the base and watch cables.</p>
+      <div class="row">
+        <label>Rate <input type="range" id="rate" min="1" max="9" value="5" /> <span id="rateVal" class="mono">5</span></label>
+        <label><input type="checkbox" id="invAzm" /> invert AZM</label>
+        <label><input type="checkbox" id="invAlt" /> invert ALT</label>
+      </div>
+      <div class="pad">
+        <button class="dir" data-axis="alt" data-dir="1" style="grid-area: up">▲<br /><small>ALT +</small></button>
+        <button class="dir" data-axis="azm" data-dir="-1" style="grid-area: left">◀<br /><small>AZM −</small></button>
+        <button id="btnStop" class="stop" style="grid-area: mid">STOP</button>
+        <button class="dir" data-axis="azm" data-dir="1" style="grid-area: right">▶<br /><small>AZM +</small></button>
+        <button class="dir" data-axis="alt" data-dir="-1" style="grid-area: down">▼<br /><small>ALT −</small></button>
+      </div>
+      <p class="note">Keyboard: arrow keys hold-to-move, Space or Esc = stop all.</p>
+    </section>
+
+    <section id="goto">
+      <h2>6 · GoTo (single axis)</h2>
+      <div class="row">
+        <select id="gotoAxis"><option value="azm">AZM</option><option value="alt">ALT</option></select>
+        <label>to <input type="number" id="gotoDeg" value="10" step="0.1" /> °</label>
+        <label>or by <input type="number" id="gotoRel" value="5" step="0.1" /> ° relative</label>
+      </div>
+      <div class="row">
+        <button id="btnGotoAbsFast">GoTo abs (fast)</button>
+        <button id="btnGotoAbsSlow">GoTo abs (slow)</button>
+        <button id="btnGotoRel">Move relative (fast)</button>
+        <span id="gotoState" class="pill">idle</span>
+      </div>
+    </section>
+
+    <section id="raw">
+      <h2>7 · Raw command</h2>
+      <div class="row">
+        <label>dst <input id="rawDst" value="10" size="3" class="mono" /></label>
+        <label>cmd <input id="rawCmd" value="FE" size="3" class="mono" /></label>
+        <label>data <input id="rawData" value="" size="16" class="mono" placeholder="hex bytes" /></label>
+        <button id="btnRawSend">Send</button>
+      </div>
+      <div class="row">
+        <label>full frame <input id="rawFrame" size="32" class="mono" placeholder="3B 03 20 10 FE CF" /></label>
+        <button id="btnRawFrame">Send bytes</button>
+      </div>
+    </section>
+
+    <section id="logsec">
+      <h2>Log</h2>
+      <div class="row">
+        <label><input type="checkbox" id="logEcho" checked /> show echoes</label>
+        <label><input type="checkbox" id="logRaw" /> show raw rx chunks</label>
+        <button id="btnLogClear">Clear</button>
+        <button id="btnLogCopy">Copy</button>
+      </div>
+      <div id="log" class="mono"></div>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
