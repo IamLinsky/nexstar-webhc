@@ -255,7 +255,7 @@ the browser's **Gamepad API**, with no driver or install.
 |---|---|---|---|---|
 | Right stick | R stick | R stick | R stick | **Drive the telescope.** Direction picks the axes; how far it's pushed picks the speed, 1 up to the current top speed. Deadzone ~15%. Letting go stops the motors. Driving pauses tracking |
 | Left stick, up/down | L stick | L stick | L stick | **Zoom the map** (up = zoom in), only while the map follows the telescope. In Free and Device mode it does nothing (touch or mouse pans there) |
-| D-pad up / down | D-pad | D-pad | D-pad | **Change eyepiece:** up = next shorter focal length (more zoom), down = longer (wider). Steps through the saved list sorted by focal length (2, 7, 10, 14, 17, 21 mm), with a toast "👁 10 mm · SV135 zoom". It records which eyepiece is in, like the 👁 menu |
+| D-pad up / down | D-pad | D-pad | D-pad | **Change eyepiece:** up = next shorter focal length (more zoom), down = longer (wider). Steps through the saved list sorted by focal length (7, 10, 12.5, 14, 17, 21 mm), with a toast "👁 10 mm · SV135 zoom". It records which eyepiece is in, like the 👁 menu |
 | Bottom face button | A | ✕ | B | **Track:** same as **Point telescope here** in the tracking menu. Tracks this spot where the telescope points, or resumes after a pause; in Free mode it goes to the map centre, with the countdown |
 | Right face button (suggested) | B | ○ | A | **STOP**: same as the big STOP button, and also cancels a countdown |
 | Hold left shoulder | LB | L1 | L | **Slow:** top speed limited to 3 while held, for centring in the eyepiece |
@@ -296,9 +296,11 @@ Inputs: scope (660 mm, 102 mm), the eyepiece list, and the object's angular size
 Eyepieces on hand:
 - **SVBONY SV135 7–21 mm zoom**, AFOV 40° (at 21 mm) to 60° (at 7 mm): 31× to 94×, true field
   1.27° to 0.64°. This is the workhorse.
-- **2 mm** (unknown make, came with the thrift-store scope; AFOV assumed ~50°). That's 330×,
-  beyond the 102GT's useful maximum of ~204×. Never auto-recommended; if picked, the app warns
-  that the view will be dim, blurry and shaky.
+- **H12.5 mm** (came with the thrift-store scope; "H" = Huygens, a simple old two-lens design;
+  AFOV assumed ~40°): 53×, true field ~0.76°. Usable, but the zoom is sharper at the same
+  power, so the advisor recommends zoom settings and only lists the H12.5 as an alternative.
+- The app keeps a general warning for any eyepiece above ~204× (2× aperture), in case one is
+  added later.
 - No Barlow.
 - The 👁 menu records which eyepiece is physically in; selecting an object never changes it
   (the app can't swap eyepieces). The recommendation is starred in the menu and shown as a static
@@ -447,7 +449,8 @@ src/
 ## 10. Open questions
 
 Answered:
-- Eyepieces: 2 mm (unknown, came with the scope) and SVBONY SV135 7–21 mm zoom (AFOV 40–60°).
+- Eyepieces: H12.5 mm Huygens (came with the scope; first read as "2 mm") and SVBONY SV135
+  7–21 mm zoom (AFOV 40–60°).
   No Barlow.
 - Name: keep a placeholder ("Sky Buddy" dropped).
 - Settings: minimal, no lock; Save → inline Confirm / Cancel (no modal). Location and
@@ -462,5 +465,5 @@ Still open:
 2. **Child's age / reading level:** starting or early elementary (to confirm). This drives the
    wording of facts (very short sentences, read-aloud option?).
 3. **Light-pollution source:** pick and check the licence of an atlas (§5.9).
-4. **The 2 mm eyepiece's field of view:** if it has any markings (or barrel size, 0.965" vs
-   1.25"), we can refine its FoV circle. Not important, since it's rarely useful on this scope.
+4. **The H12.5 mm's barrel size** (0.965" or 1.25") and any field-of-view marking, to refine
+   its FoV circle (assumed ~40°).

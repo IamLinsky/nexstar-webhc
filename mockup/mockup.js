@@ -117,8 +117,9 @@ const FILL = Array.from({ length: 1400 }, () => ({ az: rnd() * 360, alt: Math.as
 
 // ---------------------------------------------------------------- optics (mock)
 const SCOPE = { focal: 660, aperture: 102 };
-// Eyepieces on hand: unknown 2 mm (came with the scope, AFOV assumed 50°) and SVBONY SV135 7–21 mm zoom (60° at 7 mm → 40° at 21 mm)
-const afovFor = (f) => (f < 7 ? 50 : 40 + ((21 - f) / 14) * 20);
+// Eyepieces on hand: H12.5 mm Huygens (came with the scope, AFOV assumed ~40°) and SVBONY SV135 7–21 mm zoom (60° at 7 mm → 40° at 21 mm)
+const H_FL = 12.5;
+const afovFor = (f) => (f === H_FL ? 40 : 40 + ((21 - f) / 14) * 20);
 const MAX_USEFUL_MAG = 204; // ~2× aperture in mm
 function eyepieceFor(o) {
   const maxMag = SCOPE.aperture * 2;
@@ -138,13 +139,13 @@ function epNumbers(f) {
 }
 // Eyepieces on hand (Setup can remove them). A zoom contributes its click-stops.
 const EYEPIECES = [
-  { setting: '2 mm eyepiece', type: 'original', stops: [2] },
+  { setting: 'H12.5 mm eyepiece', type: 'Huygens (original)', stops: [H_FL] },
   { setting: 'SV135 zoom', type: 'SV135 zoom', stops: [7, 10, 14, 17, 21] },
 ];
 // menu entries, sorted by focal length; only eyepieces kept in the *saved* settings
 const epChoices = () => EYEPIECES.filter((e) => savedSettings[e.setting] !== 'off')
   .flatMap((e) => e.stops.map((f) => ({ f, type: e.type }))).sort((a, b) => a.f - b.f);
-const epName = (f) => (f < 7 ? '2 mm' : `${f} mm`);
+const epName = (f) => `${f} mm`;
 
 // ---------------------------------------------------------------- sky conditions (mock)
 // Real app: light pollution from a light-pollution atlas at the saved location (overridable in Setup),
@@ -609,7 +610,7 @@ $('epMenu').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-f]'); if (!b) return;
   state.ep.f = Number(b.dataset.f);
   closeMenus(); renderEpButton(); renderEyepiece();
-  if (state.ep.f < 7) toast(`⚠ 2 mm = 330×. More than this telescope can show sharply (max ~${MAX_USEFUL_MAG}×): dim, blurry and shaky.`);
+  if (epNumbers(state.ep.f).mag > MAX_USEFUL_MAG) toast(`⚠ More than this telescope can show sharply (max ~${MAX_USEFUL_MAG}×): dim, blurry and shaky.`);
 });
 document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) closeMenus(); });
 
