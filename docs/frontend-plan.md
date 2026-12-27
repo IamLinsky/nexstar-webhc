@@ -76,7 +76,7 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
 
 ```
 ┌──────────────────────── translucent toolbar ─────────────────────────────────┐
-│ 🔭 │ Telescope ● │ 🎯 Aligned │ Map follows [Free|Scope|Device] │ 👁 21 mm ▾ │ Tracking ▾ │ … │ 📍 time │ 🌙 │ STOP │
+│ 🔭 │ Telescope ● │ 🎯 Aligned │ Map follows [Free|Scope|Device] │ 👁 21 mm ▾ │ Tracking ▾ │ … │ 🎮 │ 📍 time │ 🌙 │ STOP │
 ├──────────────┬──────────────────────────────────────────────┬────────────────┤
 │ 🔍 search    │                                              │ Info|Drive|Setup│
 │ sky: city·🌔 │              SKY MAP (full window)           │                │
@@ -94,8 +94,9 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
   recommended for the selected object, with a dot on the button when the one in use differs;
   **tracking chip** menu: **Point telescope here** (always there: in Free mode "here" is the map
   centre; otherwise it resumes tracking where the telescope points) and **Pause tracking**. No
-  "show telescope" item (the Telescope map mode does that). No gear button: Setup is a
-  right-panel tab.
+  "show telescope" item (the Telescope map mode does that). **🎮 controller chip** appears only
+  while a game controller is connected and opens its button map (§5.5.1). No gear button: Setup
+  is a right-panel tab.
 - **Left:** search box, filter chips (Planets, Stars, Clusters, Nebulae, Galaxies), a **sky
   conditions line** (darkness + Moon), then **Tonight's best** tiles (> 20° up, ranked by "wow"
   × how well it shows tonight, see §5.9), then the full list sorted by altitude, with low, set or
@@ -115,7 +116,9 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
     Edits are staged: **Save N changes** turns the bar into an inline list of changes
     (old → new) with **Confirm** / **Cancel**; **Undo** reverts edits. No modal, no PIN lock.
     Sun safety is not a setting; it's always on.
-- **Overlays:** go-to countdown with Cancel and STOP; alignment wizard; connection help; toasts.
+- **Overlays:** go-to countdown with Cancel and STOP; alignment wizard; connection help.
+- **Toasts** sit at the bottom of the map area, above the compass (above the bottom sheet on
+  phones), so they never cover the toolbar or its drop-down menus.
 - **Tablet portrait / phone:** the right panel becomes a bottom sheet, the left list becomes a
   slide-out drawer, and the toolbar's middle section scrolls. **STOP is always visible.**
 
@@ -212,10 +215,62 @@ The 102GT is alt-az, so both axes must move at changing rates.
 - Joystick: the deflection direction picks MOVE_POS/MOVE_NEG on each axis, and the magnitude
   picks rate 1–9, capped by the "Top speed" slider. Low rates are for centring.
 - Optional arrow-button mode with a rate selector, like the original HC.
-- Keyboard arrows (desktop) and the **Gamepad API**: a cheap USB or Bluetooth game controller
-  makes a great kid-friendly "hand controller".
+- Keyboard arrows (desktop) and a game controller (§5.5.1).
 - Releasing always sends rate 0. A watchdog stops the motors if no update arrives within
   ~500 ms (lost touch events).
+
+#### 5.5.1 Game controller
+A cheap USB or Bluetooth game controller makes a great kid-friendly hand controller. It uses
+the browser's **Gamepad API**, with no driver or install.
+
+**Detection and the toolbar chip**
+- Listen for `gamepadconnected` / `gamepaddisconnected` and poll `navigator.getGamepads()`
+  every animation frame while the page is visible.
+- Browsers only reveal a controller after a button is pressed (a privacy rule). So the
+  connect dialog and Drive tab say "Got a game controller? Press any button on it."
+- On connect, a **🎮 chip** appears in the toolbar with the controller's family name and a green
+  dot ("🎮 Xbox"), plus a toast: "Controller ready. Right stick drives." It disappears when the
+  controller disconnects.
+- The family is guessed from the USB vendor ID in `gamepad.id` (Microsoft 045e → Xbox,
+  Sony 054c → PlayStation, Nintendo 057e → Switch Pro) and can be changed in the button-map
+  dialog. Unknown controllers show as "Controller" with Xbox-style labels.
+- Only controllers that report `mapping === "standard"` are supported. Chrome and Edge give
+  Xbox, DualShock 4 / DualSense and Switch Pro controllers that layout; each one must be checked
+  on the chosen laptop (USB and Bluetooth).
+
+**Button map dialog** (click the chip)
+- Tabs: **Xbox · PlayStation · Switch Pro**, with the detected one preselected.
+- A drawing of that controller, with each control labelled with its action and its own symbol
+  (A/B/X/Y, ✕/○/□/△, B/A/Y/X).
+- **Live test:** pressed buttons and stick positions light up on the drawing. This is handy
+  for checking the controller works and for a child learning the controls. Motors don't move
+  while the dialog is open.
+- Buttons are mapped by **position, not by letter**. On Switch Pro the bottom button is labelled
+  "B" and the right one "A" (the reverse of Xbox), and the dialog shows each controller's own
+  letters.
+
+**Controls**
+
+| Control | Xbox | PlayStation | Switch Pro | Action |
+|---|---|---|---|---|
+| Right stick | R stick | R stick | R stick | **Drive the telescope.** Direction picks the axes; how far it's pushed picks the speed, 1 up to the current top speed. Deadzone ~15%. Letting go stops the motors. Driving pauses tracking |
+| Left stick, up/down | L stick | L stick | L stick | **Zoom the map** (up = zoom in), only while the map follows the telescope. In Free and Device mode it does nothing (touch or mouse pans there) |
+| D-pad up / down | D-pad | D-pad | D-pad | **Change eyepiece:** up = next shorter focal length (more zoom), down = longer (wider). Steps through the saved list sorted by focal length (2, 7, 10, 14, 17, 21 mm), with a toast "👁 10 mm · SV135 zoom". It records which eyepiece is in, like the 👁 menu |
+| Bottom face button | A | ✕ | B | **Track:** same as **Point telescope here** in the tracking menu. Tracks this spot where the telescope points, or resumes after a pause; in Free mode it goes to the map centre, with the countdown |
+| Right face button (suggested) | B | ○ | A | **STOP**: same as the big STOP button, and also cancels a countdown |
+| Hold left shoulder | LB | L1 | L | **Slow:** top speed limited to 3 while held, for centring in the eyepiece |
+| Hold right shoulder | RB | R1 | R | **Fast:** top speed 9 while held, for big moves |
+| Neither shoulder | | | | Top speed = the Drive tab's "Top speed" slider |
+
+- The current top speed shows next to the 🎮 chip while a shoulder button is held ("🐢 3" /
+  "🐇 9").
+- Left/right D-pad, the other face buttons, the triggers and Start/Options/+ are left free for
+  later (go to the selected object, next "Tonight's best", night mode, and so on).
+- **Safety:** the controller follows the same rules as the on-screen joystick. That means the
+  500 ms watchdog and Sun and altitude limits; stop on disconnect, on the page going hidden
+  and on window blur.
+- **Optional:** a short rumble (`vibrationActuator`) on arrival after a go-to, where the
+  controller supports it.
 
 ### 5.6 Sky map behaviour
 - Follow modes:
@@ -300,7 +355,8 @@ sunset.
 - [ ] Map picker (Leaflet), place search
 - [ ] Wikipedia facts and pictures in the Info panel
 - [ ] Spoken countdown and arrival messages
-- [ ] Gamepad support
+- [ ] Game controller (§5.5.1): auto-detect + toolbar chip, button-map dialog for Xbox /
+      PlayStation / Switch Pro, stick drive, map zoom, eyepiece cycling, track, speed hold
 - [ ] Android experimental transport (WebUSB FTDI)
 - [ ] OpenNGC full catalog with search
 
