@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>[App name] — UI mockup</title>
+  <link rel="stylesheet" href="mockup.css" />
+</head>
+<body>
+  <!-- Sky map fills the whole window; everything else floats on top -->
+  <canvas id="sky"></canvas>
+
+  <!-- ============================== TOP TOOLBAR ============================== -->
+  <header id="toolbar" class="glass">
+    <div class="brand">🔭 <b>[App name]</b><span class="mock-tag">MOCKUP</span></div>
+
+    <div class="tb-scroll">
+    <button class="chip ok" data-open="connect" title="Telescope connection">
+      <span class="dot"></span> Telescope: <b>Simulated</b>
+    </button>
+    <button class="chip warn" data-open="align" title="Alignment">
+      🎯 Aligned: <b>1 star</b> <span class="hint">improve</span>
+    </button>
+
+    <div class="seg" role="group" aria-label="Sky map follows">
+      <span class="seg-label">Map follows</span>
+      <button data-follow="free">✋ Free</button>
+      <button data-follow="scope" class="on">🔭 Telescope</button>
+      <button data-follow="device">📱 Device</button>
+    </div>
+
+    <button id="btnEp" class="chip" title="Which eyepiece is in the telescope?">👁️ <b id="epNow">21 mm</b><span id="epTip" class="tipdot hidden"></span> ▾</button>
+
+    <button id="trackChip" class="chip track" title="Telescope status: tap for options">
+      <span class="dot pulse"></span> <span id="trackVerb">Tracking</span> <b id="trackName">Orion Nebula</b> ▾
+    </button>
+
+    </div>
+
+    <button class="chip" data-open="where" title="Location and time">📍 <span class="loc">Philadelphia · </span><span id="clock">9:00 PM</span></button>
+    <button id="btnNight" class="icon" title="Night vision (red) mode">🌙</button>
+    <button id="btnEstop" class="estop" title="Stop the telescope now (Space)">STOP</button>
+  </header>
+
+  <!-- ============================== LEFT: GO-TO ============================== -->
+  <aside id="left" class="glass">
+    <div class="search">
+      <input id="search" type="search" placeholder="🔍 Find a star, planet, galaxy…" />
+    </div>
+    <div class="filters">
+      <button class="fchip on" data-f="all">All</button>
+      <button class="fchip" data-f="planet">Planets</button>
+      <button class="fchip" data-f="star">Stars</button>
+      <button class="fchip" data-f="cluster">Clusters</button>
+      <button class="fchip" data-f="nebula">Nebulae</button>
+      <button class="fchip" data-f="galaxy">Galaxies</button>
+    </div>
+    <button id="skyCond" class="skycond" title="How dark is the sky tonight?"></button>
+    <h3>Tonight's best <small>easiest to see right now</small></h3>
+    <div id="highlights" class="tiles"></div>
+    <h3>Everything else <small id="listCount"></small></h3>
+    <ul id="objlist" class="list"></ul>
+  </aside>
+
+  <!-- ============================== RIGHT: PANELS ============================== -->
+  <aside id="right" class="glass">
+    <nav class="tabs">
+      <button data-panel="info" class="on">ℹ️ Info</button>
+      <button data-panel="control">🕹️ Drive</button>
+      <button data-panel="setup">⚙️ Setup</button>
+    </nav>
+
+    <!-- INFO -->
+    <section id="panel-info" class="panel on">
+      <div class="obj-head">
+        <div id="infoIcon" class="obj-icon">☁️</div>
+        <div>
+          <h2 id="infoName">Orion Nebula</h2>
+          <div id="infoType" class="dim">Nebula · M42 · in Orion</div>
+        </div>
+      </div>
+      <p id="infoFact" class="fact"></p>
+      <div class="stats" id="infoStats"></div>
+
+      <div class="eyepiece">
+        <div class="ep-title">👁️ Best eyepiece</div>
+        <div class="ep-row">
+          <div class="ep-preview"><canvas id="epCanvas" width="120" height="120"></canvas></div>
+          <div>
+            <div class="ep-main" id="epMain">Zoom at <b>21 mm</b></div>
+            <div class="dim" id="epSub">31× · 1.3° field — whole nebula fits</div>
+            <div class="small" id="epYours"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="visibility" id="infoVis"></div>
+
+      <div class="actions">
+        <button id="btnGoto" class="big go">Go to it! 🚀</button>
+      </div>
+      <a class="more" href="#" onclick="return false">Read more on Wikipedia ↗</a>
+    </section>
+
+    <!-- CONTROL -->
+    <section id="panel-control" class="panel">
+      <h2>Drive the telescope</h2>
+      <p class="dim">Drag the stick. Push further to go faster. Let go to stop.</p>
+      <div class="joywrap">
+        <div id="joy" class="joy">
+          <span class="jl n">▲</span><span class="jl s">▼</span><span class="jl w">◀</span><span class="jl e">▶</span>
+          <div id="knob" class="knob"></div>
+        </div>
+      </div>
+      <label class="row">Top speed
+        <input id="maxRate" type="range" min="1" max="9" value="6" />
+        <b id="maxRateVal">6</b>
+      </label>
+      <div class="speedhints dim"><span>🐢 centering</span><span>🐇 fast moves</span></div>
+      <div class="row gap">
+        <button class="secondary" title="Arrow-button mode">⬆ Buttons instead</button>
+      </div>
+      <div class="fixbox">
+        <div><b>Found something with the stick?</b></div>
+        <div class="dim small">Keep it in the middle of the view while the sky turns.</div>
+        <button id="btnTrackSpot" class="secondary">📌 Track this spot</button>
+      </div>
+      <div class="readout">
+        <div><span class="dim">Pointing</span> <b id="roAltAz">Alt 32.4° · Az 151.0°</b></div>
+        <div><span class="dim">Motors</span> <b id="roMotors">idle</b></div>
+      </div>
+    </section>
+
+    <!-- SETUP -->
+    <section id="panel-setup" class="panel">
+      <h2>Setup</h2>
+      <p class="dim small">Saved on this device. Location and connection are set from the top bar.</p>
+      <fieldset>
+        <legend>Telescope</legend>
+        <label class="stack">Model <select data-setting="Telescope"><option>NexStar 102GT</option><option>Custom…</option></select></label>
+        <div class="dim small">102 mm lens · 660 mm focal length · f/6.5</div>
+      </fieldset>
+      <fieldset>
+        <legend>Eyepieces</legend>
+        <div class="eplist">
+          <div class="ep-item"><input type="checkbox" checked hidden data-setting="2 mm eyepiece" data-on="kept" data-off="removed" />
+            <span><b>2 mm</b> · original <span class="dim small">(came with the scope)</span><br><span class="dim small">330× · field ~50°?</span></span>
+            <button class="rm" title="Remove this eyepiece">✕</button></div>
+          <div class="ep-item"><input type="checkbox" checked hidden data-setting="SV135 zoom" data-on="kept" data-off="removed" />
+            <span><b>7–21 mm</b> · SV135 zoom <span class="dim small">(SVBONY)</span><br><span class="dim small">31–94× · field 40–60°</span></span>
+            <button class="rm" title="Remove this eyepiece">✕</button></div>
+          <div class="ep-item add">＋ Add eyepiece</div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Sky map</legend>
+        <label class="row"><input type="checkbox" checked data-setting="Constellation lines" /> Constellation lines</label>
+        <label class="row"><input type="checkbox" checked data-setting="Names" /> Names</label>
+        <label class="stack">How dark is your sky?
+          <select data-setting="Sky darkness" id="setSky"><option value="auto">Automatic from location (city, Bortle 7)</option><option value="city">City</option><option value="suburb">Suburbs</option><option value="country">Countryside</option><option value="dark">Very dark (no lights for miles)</option></select>
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>Moving the telescope</legend>
+        <label class="row">Countdown before moving <select data-setting="Countdown"><option>3 s</option><option>5 s</option></select></label>
+        <label class="row">Lowest height to point at <input type="number" value="10" min="0" max="45" style="width:4em" data-setting="Lowest height" />°</label>
+        <div class="dim small">☀️ Sun safety is always on: the telescope will never point near the Sun.</div>
+      </fieldset>
+      <div class="savebar">
+        <ul id="pendingList" class="changes hidden"></ul>
+        <div class="row gap">
+          <button id="btnSaveSettings" class="big go" disabled>Save changes</button>
+          <button id="btnUndoSettings" class="secondary" disabled>Undo</button>
+        </div>
+      </div>
+    </section>
+  </aside>
+
+  <!-- ============================== MAP CONTROLS ============================== -->
+  <div id="mapctl" class="glass">
+    <button data-zoom="in" title="Zoom in">＋</button>
+    <div id="fovRead" class="fovread">60°</div>
+    <button data-zoom="out" title="Zoom out">－</button>
+    <button id="btnCenterScope" title="Center on telescope">🔭</button>
+  </div>
+  <div id="compass" class="glass"><span id="compassTxt">Looking SE · 30° up</span></div>
+  <div id="statusbar" class="glass dim">Mock data · positions approximate · 26 Dec 2026, 9:00 PM, 40.0°N 75.2°W</div>
+
+  <!-- dropdown menus (positioned under their toolbar button) -->
+  <div id="epMenu" class="menu glass-solid hidden"></div>
+  <div id="trackMenu" class="menu glass-solid hidden"></div>
+
+  <!-- ============================== OVERLAYS ============================== -->
+  <!-- Go-to countdown -->
+  <div id="countdown" class="overlay hidden">
+    <div class="cd-box">
+      <div class="dim">Moving the telescope to</div>
+      <h2 id="cdTarget">Saturn</h2>
+      <div id="cdNum" class="cd-num">3</div>
+      <p class="dim">Stand clear of the telescope!</p>
+      <div class="row center gap">
+        <button id="cdCancel" class="big secondary">Cancel</button>
+        <button id="cdStop" class="estop big">STOP</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic modal host -->
+  <div id="modal" class="overlay hidden">
+    <div class="modal glass-solid">
+      <button class="close" data-close>✕</button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="mockup.js"></script>
+</body>
+</html>

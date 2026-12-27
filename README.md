@@ -15,6 +15,11 @@ Phase 1: hardware bring-up and protocol verification.
 - [src/nexstar/](src/nexstar/): reusable protocol (`protocol.js`) and Web Serial transport (`transport.js`)
 - [tests/protocol.test.html](tests/protocol.test.html): protocol unit tests (run in a browser)
 
+Phase 2: frontend planning.
+
+- [docs/frontend-plan.md](docs/frontend-plan.md): audience, platforms, reused libraries and data, flows, feature priorities, architecture, open questions
+- [mockup/](mockup/): clickable static UI mockup (fixed time, fake data, simulated mount) at <http://localhost:8000/mockup/>
+
 ## Run locally
 
 Web Serial needs a secure context (`https://` or `http://localhost`), and ES modules don't load

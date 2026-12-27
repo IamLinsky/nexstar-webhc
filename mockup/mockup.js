@@ -1,0 +1,906 @@
+// [App name] — clickable UI MOCKUP. Not the real app.
+// Fixed time/location, hand-entered approximate positions, simulated mount.
+// Purpose: evaluate layout, flows and wording before writing functional code.
+
+const $ = (id) => document.getElementById(id);
+const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+
+// ---------------------------------------------------------------- mock site/time
+const SITE = { lat: 40.0, lon: -75.2 }; // Philadelphia-ish
+const WHEN = Date.UTC(2026, 11, 27, 2, 0, 0); // 26 Dec 2026 21:00 EST
+
+function lstDeg(ms, lon) {
+  const d = ms / 86400000 + 2440587.5 - 2451545.0;
+  return (((280.46061837 + 360.98564736629 * d + lon) % 360) + 360) % 360;
+}
+const LST = lstDeg(WHEN, SITE.lon);
+function radecToAltAz(raH, decD) {
+  const ha = (LST - raH * 15) * D2R, dec = decD * D2R, lat = SITE.lat * D2R;
+  const sinAlt = Math.sin(dec) * Math.sin(lat) + Math.cos(dec) * Math.cos(lat) * Math.cos(ha);
+  const alt = Math.asin(sinAlt);
+  const y = -Math.cos(dec) * Math.sin(ha);
+  const x = Math.sin(dec) * Math.cos(lat) - Math.cos(dec) * Math.sin(lat) * Math.cos(ha);
+  return { alt: alt * R2D, az: ((Math.atan2(y, x) * R2D) + 360) % 360 };
+}
+
+// ---------------------------------------------------------------- mock data
+// Bright stars [name, RA h, Dec °, mag]
+const STARS = [
+  ['Betelgeuse', 5.919, 7.407, 0.5], ['Rigel', 5.242, -8.202, 0.13], ['Bellatrix', 5.418, 6.35, 1.64],
+  ['Mintaka', 5.533, -0.299, 2.23], ['Alnilam', 5.603, -1.202, 1.69], ['Alnitak', 5.679, -1.943, 1.74],
+  ['Saiph', 5.796, -9.67, 2.07], ['Meissa', 5.585, 9.934, 3.39], ['Aldebaran', 4.599, 16.509, 0.86],
+  ['Elnath', 5.438, 28.608, 1.65], ['Castor', 7.577, 31.888, 1.58], ['Pollux', 7.755, 28.026, 1.14],
+  ['Alhena', 6.629, 16.399, 1.93], ['Sirius', 6.752, -16.716, -1.46], ['Mirzam', 6.378, -17.956, 1.98],
+  ['Adhara', 6.977, -28.972, 1.5], ['Wezen', 7.14, -26.393, 1.83], ['Procyon', 7.655, 5.225, 0.34],
+  ['Gomeisa', 7.453, 8.289, 2.9], ['Capella', 5.278, 45.998, 0.08], ['Menkalinan', 5.992, 44.947, 1.9],
+  ['Mirfak', 3.405, 49.861, 1.79], ['Algol', 3.136, 40.956, 2.1], ['Schedar', 0.675, 56.537, 2.24],
+  ['Caph', 0.153, 59.15, 2.28], ['Navi', 0.945, 60.717, 2.15], ['Ruchbah', 1.43, 60.235, 2.68],
+  ['Segin', 1.907, 63.67, 3.35], ['Alpheratz', 0.14, 29.09, 2.06], ['Mirach', 1.162, 35.62, 2.07],
+  ['Almach', 2.065, 42.33, 2.1], ['Markab', 23.079, 15.205, 2.48], ['Scheat', 23.063, 28.08, 2.42],
+  ['Algenib', 0.22, 15.18, 2.83], ['Dubhe', 11.062, 61.75, 1.79], ['Merak', 11.031, 56.38, 2.37],
+  ['Phecda', 11.897, 53.69, 2.44], ['Megrez', 12.257, 57.03, 3.31], ['Alioth', 12.9, 55.96, 1.77],
+  ['Mizar', 13.399, 54.93, 2.23], ['Alkaid', 13.792, 49.31, 1.86], ['Polaris', 2.53, 89.264, 1.98],
+  ['Deneb', 20.69, 45.28, 1.25], ['Vega', 18.616, 38.78, 0.03], ['Altair', 19.846, 8.87, 0.77],
+  ['Regulus', 10.139, 11.967, 1.36], ['Hamal', 2.12, 23.46, 2.0], ['Sheratan', 1.911, 20.81, 2.64],
+  ['Menkar', 3.038, 4.09, 2.54], ['Diphda', 0.727, -17.99, 2.04], ['Alcyone', 3.791, 24.105, 2.87],
+];
+const LINES = [
+  ['Betelgeuse', 'Bellatrix'], ['Betelgeuse', 'Alnitak'], ['Bellatrix', 'Mintaka'], ['Mintaka', 'Alnilam'],
+  ['Alnilam', 'Alnitak'], ['Alnitak', 'Saiph'], ['Mintaka', 'Rigel'], ['Betelgeuse', 'Meissa'], ['Bellatrix', 'Meissa'],
+  ['Aldebaran', 'Elnath'], ['Castor', 'Pollux'], ['Pollux', 'Alhena'], ['Sirius', 'Mirzam'], ['Sirius', 'Adhara'],
+  ['Adhara', 'Wezen'], ['Sirius', 'Wezen'], ['Procyon', 'Gomeisa'], ['Capella', 'Menkalinan'], ['Capella', 'Elnath'],
+  ['Menkalinan', 'Elnath'], ['Caph', 'Schedar'], ['Schedar', 'Navi'], ['Navi', 'Ruchbah'], ['Ruchbah', 'Segin'],
+  ['Alpheratz', 'Mirach'], ['Mirach', 'Almach'], ['Alpheratz', 'Scheat'], ['Scheat', 'Markab'], ['Markab', 'Algenib'],
+  ['Algenib', 'Alpheratz'], ['Dubhe', 'Merak'], ['Merak', 'Phecda'], ['Phecda', 'Megrez'], ['Megrez', 'Dubhe'],
+  ['Megrez', 'Alioth'], ['Alioth', 'Mizar'], ['Mizar', 'Alkaid'], ['Mirfak', 'Algol'], ['Hamal', 'Sheratan'],
+];
+// Catalog shown in list/tiles. size in arcmin.
+const OBJECTS = [
+  { id: 'moon', name: 'The Moon', type: 'moon', icon: '🌔', ra: 8.0, dec: 21, mag: -11.9, size: 31, wow: 10,
+    fact: 'The Moon is about 384,000 km away. Look for craters along the line between light and dark — that\'s where shadows are longest!',
+    stats: { Distance: '384,400 km', Size: '3,474 km across', Phase: 'Waning gibbous (88%)' } },
+  { id: 'jupiter', name: 'Jupiter', type: 'planet', icon: '🟠', ra: 9.25, dec: 16.5, mag: -2.5, size: 0.75, wow: 9,
+    fact: 'Jupiter is so big that 1,300 Earths could fit inside! Look for 4 tiny dots in a line next to it — those are its biggest moons.',
+    stats: { Distance: '650 million km', Size: '11× Earth', Moons: '95 known' } },
+  { id: 'saturn', name: 'Saturn', type: 'planet', icon: '🪐', ra: 0.62, dec: 2.6, mag: 0.9, size: 0.3, wow: 10,
+    fact: 'Saturn\'s rings are made of billions of chunks of ice and rock. Saturn is so light it would float in a (very big) bathtub!',
+    stats: { Distance: '1.4 billion km', Size: '9× Earth', Rings: '280,000 km wide' } },
+  { id: 'uranus', name: 'Uranus', type: 'planet', icon: '🔵', ra: 3.85, dec: 20.4, mag: 5.6, size: 0.06, wow: 4,
+    fact: 'Uranus rolls around the Sun on its side. In the telescope it looks like a tiny blue-green dot.',
+    stats: { Distance: '2.8 billion km', Size: '4× Earth', Year: '84 Earth years' } },
+  { id: 'venus', name: 'Venus', type: 'planet', icon: '⚪', ra: 14.8, dec: -12, mag: -4.3, size: 0.4, wow: 7,
+    fact: 'Venus is the hottest planet — hotter than an oven. It shows phases like the Moon.',
+    stats: { Distance: '160 million km', Size: 'about Earth', Rises: '4:40 AM' } },
+  { id: 'm42', lp: 0.35, name: 'Orion Nebula', type: 'nebula', icon: '☁️', ra: 5.588, dec: -5.39, mag: 4.0, size: 65, cat: 'M42', con: 'Orion', wow: 9,
+    fact: 'A giant cloud of gas where new stars are being born right now! The light you see left it about 1,300 years ago.',
+    stats: { Distance: '1,344 light years', Size: '24 light years', Brightness: 'easy' } },
+  { id: 'm45', lp: 0.15, name: 'Pleiades', type: 'cluster', icon: '✨', ra: 3.79, dec: 24.1, mag: 1.6, size: 110, cat: 'M45', con: 'Taurus', wow: 9,
+    fact: 'Also called the Seven Sisters. These young blue stars were born together about 100 million years ago — after the dinosaurs appeared!',
+    stats: { Distance: '444 light years', Stars: 'over 1,000', Brightness: 'very easy' } },
+  { id: 'm31', lp: 0.75, name: 'Andromeda Galaxy', type: 'galaxy', icon: '🌀', ra: 0.712, dec: 41.27, mag: 3.4, size: 178, cat: 'M31', con: 'Andromeda', wow: 8,
+    fact: 'The farthest thing you can see with just your eyes! It\'s a whole galaxy of a trillion stars, 2.5 million light years away.',
+    stats: { Distance: '2.5 million ly', Stars: '~1 trillion', Brightness: 'easy (fuzzy)' } },
+  { id: 'm44', lp: 0.3, name: 'Beehive Cluster', type: 'cluster', icon: '🐝', ra: 8.67, dec: 19.67, mag: 3.7, size: 95, cat: 'M44', con: 'Cancer', wow: 6,
+    fact: 'A swarm of stars that looks like bees around a hive. Ancient people saw it as a little cloud.',
+    stats: { Distance: '577 light years', Stars: '~1,000', Brightness: 'easy' } },
+  { id: 'dbl', lp: 0.3, name: 'Double Cluster', type: 'cluster', icon: '👯', ra: 2.33, dec: 57.13, mag: 3.7, size: 60, cat: 'NGC 869/884', con: 'Perseus', wow: 7,
+    fact: 'Two star clusters side by side, like twin sparkly treasure piles.',
+    stats: { Distance: '7,500 light years', Stars: 'hundreds', Brightness: 'easy' } },
+  { id: 'm35', lp: 0.45, name: 'M35', type: 'cluster', icon: '✨', ra: 6.15, dec: 24.33, mag: 5.1, size: 28, cat: 'M35', con: 'Gemini', wow: 5,
+    fact: 'A rich cluster at the feet of the Gemini twins.', stats: { Distance: '2,800 ly', Stars: '~400' } },
+  { id: 'm1', lp: 0.95, name: 'Crab Nebula', type: 'nebula', icon: '🦀', ra: 5.575, dec: 22.01, mag: 8.4, size: 6, cat: 'M1', con: 'Taurus', wow: 3,
+    fact: 'The leftovers of a star that exploded in the year 1054. Faint — a challenge!', stats: { Distance: '6,500 ly', Brightness: 'hard' } },
+  { id: 'm81', lp: 0.9, name: 'Bode\'s Galaxy', type: 'galaxy', icon: '🌀', ra: 9.93, dec: 69.07, mag: 6.9, size: 26, cat: 'M81', con: 'Ursa Major', wow: 4,
+    fact: 'A spiral galaxy near the Big Dipper, 12 million light years away.', stats: { Distance: '12 million ly', Brightness: 'medium' } },
+  { id: 'sirius', name: 'Sirius', type: 'star', icon: '⭐', ra: 6.752, dec: -16.716, mag: -1.46, size: 0, wow: 7,
+    fact: 'The brightest star in the night sky! It twinkles in many colours when it\'s low.', stats: { Distance: '8.6 light years', Size: '1.7× Sun' } },
+  { id: 'betelgeuse', name: 'Betelgeuse', type: 'star', icon: '🔴', ra: 5.919, dec: 7.407, mag: 0.5, size: 0, wow: 6,
+    fact: 'A red supergiant. If it replaced our Sun it would swallow Mars! One day it will explode.', stats: { Distance: '550 light years', Size: '~700× Sun' } },
+  { id: 'capella', name: 'Capella', type: 'star', icon: '🟡', ra: 5.278, dec: 45.998, mag: 0.08, size: 0, wow: 4,
+    fact: 'Actually four stars pretending to be one!', stats: { Distance: '43 light years' } },
+  { id: 'rigel', name: 'Rigel', type: 'star', icon: '🔷', ra: 5.242, dec: -8.202, mag: 0.13, size: 0, wow: 4,
+    fact: 'A blue supergiant at Orion\'s knee, 120,000 times brighter than the Sun.', stats: { Distance: '860 light years' } },
+  { id: 'polaris', name: 'Polaris', type: 'star', icon: '🧭', ra: 2.53, dec: 89.264, mag: 1.98, size: 0, wow: 5,
+    fact: 'The North Star. It barely moves all night because Earth\'s axis points right at it.', stats: { Distance: '430 light years' } },
+  { id: 'vega', name: 'Vega', type: 'star', icon: '💎', ra: 18.616, dec: 38.78, mag: 0.03, size: 0, wow: 3,
+    fact: 'In 12,000 years Vega will be the North Star!', stats: { Distance: '25 light years' } },
+  { id: 'mizar', name: 'Mizar & Alcor', type: 'star', icon: '👀', ra: 13.399, dec: 54.93, mag: 2.2, size: 12, wow: 4,
+    fact: 'A famous double star in the Big Dipper\'s handle — an old eyesight test.', stats: { Distance: '83 light years' } },
+];
+for (const o of OBJECTS) Object.assign(o, radecToAltAz(o.ra, o.dec));
+for (const o of OBJECTS) o.lp ??= 0; // 0 = not affected by city lights / moonlight (Moon, planets, stars)
+const STAR_POS = Object.fromEntries(STARS.map(([n, ra, dec, mag]) => [n, { n, mag, ...radecToAltAz(ra, dec) }]));
+// faint filler stars (deterministic)
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const FILL = Array.from({ length: 1400 }, () => ({ az: rnd() * 360, alt: Math.asin(rnd() * 2 - 1) * R2D, mag: 3.5 + rnd() * 2.8 }));
+
+// ---------------------------------------------------------------- optics (mock)
+const SCOPE = { focal: 660, aperture: 102 };
+// Eyepieces on hand: unknown 2 mm (came with the scope, AFOV assumed 50°) and SVBONY SV135 7–21 mm zoom (60° at 7 mm → 40° at 21 mm)
+const afovFor = (f) => (f < 7 ? 50 : 40 + ((21 - f) / 14) * 20);
+const MAX_USEFUL_MAG = 204; // ~2× aperture in mm
+function eyepieceFor(o) {
+  const maxMag = SCOPE.aperture * 2;
+  if (o.type === 'star' && o.size === 0) return { f: 21, why: 'Stars are tiny points at any power. Start wide to find it, then zoom in.' };
+  if (o.type === 'planet') return { f: 7, why: o.id === 'saturn' ? 'Small and bright: zoom all the way in to 7 mm to see the rings.' : 'Small and bright: zoom all the way in to 7 mm.' };
+  // aim for object ≈ 55% of the true field
+  const needDeg = (o.size / 60) / 0.55;
+  let f = Math.max(7, Math.min(21, Math.round(needDeg * SCOPE.focal / afovFor(14))));
+  const tf = afovFor(f) / (SCOPE.focal / f);
+  const fits = o.size / 60 <= tf;
+  void maxMag;
+  return { f, why: fits ? 'The whole thing fits in the view.' : 'Too big to fit — use the widest setting and sweep around.' };
+}
+function epNumbers(f) {
+  const mag = SCOPE.focal / f;
+  return { mag, tfov: afovFor(f) / mag };
+}
+// Eyepieces on hand (Setup can remove them). A zoom contributes its click-stops.
+const EYEPIECES = [
+  { setting: '2 mm eyepiece', type: 'original', stops: [2] },
+  { setting: 'SV135 zoom', type: 'SV135 zoom', stops: [7, 10, 14, 17, 21] },
+];
+// menu entries, sorted by focal length; only eyepieces kept in the *saved* settings
+const epChoices = () => EYEPIECES.filter((e) => savedSettings[e.setting] !== 'off')
+  .flatMap((e) => e.stops.map((f) => ({ f, type: e.type }))).sort((a, b) => a.f - b.f);
+const epName = (f) => (f < 7 ? '2 mm' : `${f} mm`);
+
+// ---------------------------------------------------------------- sky conditions (mock)
+// Real app: light pollution from a light-pollution atlas at the saved location (overridable in Setup),
+// Moon phase/position from astronomy-engine.
+const SKY_LEVELS = {
+  city: { name: 'City sky', icon: '🏙️', bortle: 7, pen: 0.7 },
+  suburb: { name: 'Suburban sky', icon: '🏘️', bortle: 5, pen: 0.45 },
+  country: { name: 'Country sky', icon: '🌾', bortle: 3, pen: 0.2 },
+  dark: { name: 'Very dark sky', icon: '🌌', bortle: 1, pen: 0.05 },
+};
+let skySetting = 'auto';
+const skyLevel = () => SKY_LEVELS[skySetting === 'auto' ? 'city' : skySetting];
+const MOON = { illum: 0.88 };
+const angSep = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(vec(a.az, a.alt), vec(b.az, b.alt))))) * R2D;
+function seeing(o) {
+  const moon = OBJECTS.find((x) => x.id === 'moon');
+  const moonUp = moon.alt > 0 ? MOON.illum : 0;
+  const near = o.id !== 'moon' && moonUp ? Math.max(0, 1 - angSep(o, moon) / 35) : 0;
+  const pen = Math.min(1, skyLevel().pen + 0.2 * moonUp + 0.5 * near * moonUp);
+  const loss = o.lp * pen;
+  const score = o.wow * (1 - loss);
+  let why = '';
+  if (loss > 0.6) why = near > 0.3 ? 'Moon too close tonight' : 'Too faint with tonight\'s sky';
+  else if (loss > 0.35) why = near > 0.3 ? 'Moonlight makes it harder' : 'Faint from here';
+  return { score, loss, why };
+}
+
+// ---------------------------------------------------------------- view state
+const state = {
+  az: 165, alt: 30, fov: 60, // map center & field (deg)
+  follow: 'scope',
+  scope: { az: 0, alt: 0 },
+  sel: OBJECTS.find((o) => o.id === 'm42'),
+  tracking: true,
+  showLines: true,
+  ep: { f: 21 },
+  slewing: null,
+};
+state.scope = { az: state.sel.az, alt: state.sel.alt };
+state.ep = { f: 21 }; // what is actually in the telescope; the user changes it from the 👁️ menu
+
+// ---------------------------------------------------------------- projection
+const canvas = $('sky');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1, CX = 0, CY = 0;
+function resize() {
+  DPR = window.devicePixelRatio || 1;
+  W = canvas.clientWidth; H = canvas.clientHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  draw();
+}
+const vec = (az, alt) => [Math.cos(alt * D2R) * Math.sin(az * D2R), Math.cos(alt * D2R) * Math.cos(az * D2R), Math.sin(alt * D2R)];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
+let basis;
+function updateBasis() {
+  const f = vec(state.az, state.alt);
+  let r = cross(f, [0, 0, 1]);
+  if (Math.hypot(...r) < 1e-6) r = [1, 0, 0];
+  r = norm(r);
+  const u = cross(r, f);
+  // centre the projection in the area not covered by the side panels / toolbar
+  const lp = $('left'), rp = $('right'), tb = $('toolbar');
+  const side = (el) => el.offsetWidth > 0 && el.offsetWidth < W * 0.6; // docked at a side (not hidden, not bottom sheet)
+  const lx = side(lp) ? lp.getBoundingClientRect().right : 0;
+  const rx = side(rp) ? rp.getBoundingClientRect().left : W;
+  const ty = tb.getBoundingClientRect().bottom;
+  const by = side(rp) || rp.offsetWidth === 0 ? H : rp.getBoundingClientRect().top;
+  CX = (lx + rx) / 2; CY = (ty + by) / 2;
+  updateBasis.view = { lx, rx, ty, by };
+  const scale = (Math.min(rx - lx, by - ty) / 2) / (2 * Math.tan((state.fov * D2R) / 4));
+  basis = { f, r, u, scale };
+}
+function project(az, alt) {
+  const p = vec(az, alt);
+  const d = dot(p, basis.f);
+  if (d < -0.3) return null;
+  const k = 2 / (1 + d);
+  return [CX + k * dot(p, basis.r) * basis.scale, CY - k * dot(p, basis.u) * basis.scale];
+}
+function unproject(x, y) {
+  const X = (x - CX) / basis.scale, Y = -(y - CY) / basis.scale;
+  const rho2 = X * X + Y * Y;
+  const d = (4 - rho2) / (4 + rho2), k = (1 + d) / 2;
+  const p = basis.f.map((fv, i) => fv * d + k * (X * basis.r[i] + Y * basis.u[i]));
+  return { az: ((Math.atan2(p[0], p[1]) * R2D) + 360) % 360, alt: Math.asin(Math.max(-1, Math.min(1, p[2]))) * R2D };
+}
+const pxPerDeg = () => basis.scale * D2R; // near center
+function offTarget() {
+  if (state.follow !== 'free') return false;
+  const { tfov } = epNumbers(state.ep.f);
+  const sepDeg = angSep({ az: state.az, alt: state.alt }, state.scope);
+  return sepDeg * pxPerDeg() > 24 && sepDeg > tfov * 0.4;
+}
+
+// ---------------------------------------------------------------- drawing
+const C = {
+  sky0: '#0b1430', sky1: '#03050c', ground: '#0d130d', horizon: '#3d6b3d', line: 'rgba(110,150,255,0.35)',
+  label: 'rgba(200,210,240,0.8)', accent: '#ffb547', scope: '#ff5d5d', fov: '#ffb547', grid: 'rgba(255,255,255,0.07)',
+};
+function draw() {
+  if (!W) return;
+  updateBasis();
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, C.sky1); g.addColorStop(1, C.sky0);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // constellation lines
+  if (state.showLines) {
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1;
+    for (const [a, b] of LINES) {
+      const A = STAR_POS[a], B = STAR_POS[b];
+      const pa = project(A.az, A.alt), pb = project(B.az, B.alt);
+      if (pa && pb) { ctx.beginPath(); ctx.moveTo(...pa); ctx.lineTo(...pb); ctx.stroke(); }
+    }
+  }
+  // stars
+  const magLimit = 4.5 + Math.log2(60 / state.fov) * 0.9;
+  const starR = (m) => Math.max(0.5, (5.2 - m) * 0.9) * Math.min(2.2, Math.max(1, 30 / state.fov) ** 0.3);
+  ctx.fillStyle = '#fff';
+  for (const s of FILL) {
+    if (s.mag > magLimit) continue;
+    const p = project(s.az, s.alt); if (!p) continue;
+    ctx.globalAlpha = Math.max(0.25, 1 - (s.mag - 3.5) / 3);
+    ctx.beginPath(); ctx.arc(p[0], p[1], starR(s.mag) * 0.7, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.font = '12px Segoe UI, sans-serif';
+  for (const s of Object.values(STAR_POS)) {
+    const p = project(s.az, s.alt); if (!p) continue;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(p[0], p[1], starR(s.mag), 0, 7); ctx.fill();
+    if (s.mag < 1.7 || state.fov < 30) { ctx.fillStyle = C.label; ctx.fillText(s.n, p[0] + 6, p[1] - 4); }
+  }
+  // catalog objects (non-star)
+  for (const o of OBJECTS) {
+    if (o.type === 'star') continue;
+    const p = project(o.az, o.alt); if (!p) continue;
+    const r = Math.max(7, (o.size / 60) * pxPerDeg() / 2);
+    if (o.type === 'moon') {
+      ctx.fillStyle = '#f3eccd'; ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(9, r), 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(p[0] + Math.max(9, r) * 0.7, p[1], Math.max(9, r), -1.2, 1.2); ctx.fill();
+    } else if (o.type === 'planet') {
+      ctx.fillStyle = o.id === 'jupiter' ? '#f2c38b' : o.id === 'saturn' ? '#e8d49a' : '#9fd8e8';
+      ctx.beginPath(); ctx.arc(p[0], p[1], 4.5, 0, 7); ctx.fill();
+      if (o.id === 'saturn') { ctx.strokeStyle = '#e8d49a'; ctx.beginPath(); ctx.ellipse(p[0], p[1], 9, 3, -0.3, 0, 7); ctx.stroke(); }
+    } else {
+      ctx.strokeStyle = o.type === 'galaxy' ? '#c9a0ff' : o.type === 'nebula' ? '#7fe0c0' : '#9fc3ff';
+      ctx.setLineDash(o.type === 'cluster' ? [3, 3] : []);
+      ctx.beginPath();
+      if (o.type === 'galaxy') ctx.ellipse(p[0], p[1], r, r * 0.4, 0.6, 0, 7); else ctx.arc(p[0], p[1], r, 0, 7);
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.fillStyle = C.accent; ctx.fillText(o.name, p[0] + 10, p[1] + 14);
+  }
+
+  // ground + horizon (drawn after sky objects so it hides what is below)
+  ctx.fillStyle = C.ground;
+  for (let az = 0; az < 360; az += 4) {
+    const q = [project(az, 0.0), project(az + 4.5, 0), project(az + 4.5, -45), project(az, -45)];
+    if (q.some((v) => !v)) continue;
+    ctx.beginPath(); ctx.moveTo(...q[0]); for (const v of q.slice(1)) ctx.lineTo(...v); ctx.fill();
+  }
+  ctx.strokeStyle = C.horizon; ctx.lineWidth = 2; ctx.beginPath();
+  let started = false;
+  for (let az = 0; az <= 360; az += 2) {
+    const p = project(az, 0);
+    if (!p) { started = false; continue; }
+    if (!started) { ctx.moveTo(...p); started = true; } else ctx.lineTo(...p);
+  }
+  ctx.stroke(); ctx.lineWidth = 1;
+  // min-altitude dashed line
+  ctx.strokeStyle = 'rgba(240,168,58,0.35)'; ctx.setLineDash([6, 6]); ctx.beginPath(); started = false;
+  for (let az = 0; az <= 360; az += 2) {
+    const p = project(az, 10);
+    if (!p) { started = false; continue; }
+    if (!started) { ctx.moveTo(...p); started = true; } else ctx.lineTo(...p);
+  }
+  ctx.stroke(); ctx.setLineDash([]);
+  // cardinal points
+  ctx.font = 'bold 16px Segoe UI, sans-serif'; ctx.fillStyle = '#e0d080';
+  for (const [n, az] of [['N', 0], ['NE', 45], ['E', 90], ['SE', 135], ['S', 180], ['SW', 225], ['W', 270], ['NW', 315]]) {
+    const p = project(az, -2.5); if (p) ctx.fillText(n, p[0] - 8, p[1] + 14);
+  }
+
+  // selected object marker
+  if (state.sel) {
+    const p = project(state.sel.az, state.sel.alt);
+    if (p) {
+      ctx.strokeStyle = C.accent; ctx.lineWidth = 2;
+      const s = 16;
+      for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        ctx.beginPath(); ctx.moveTo(p[0] + dx * s, p[1] + dy * (s - 7)); ctx.lineTo(p[0] + dx * s, p[1] + dy * s); ctx.lineTo(p[0] + dx * (s - 7), p[1] + dy * s); ctx.stroke();
+      }
+      ctx.lineWidth = 1;
+    }
+  }
+  // map-centre eyepiece circle (gray) when the map has been moved away from the telescope
+  const { tfov } = epNumbers(state.ep.f);
+  const rFov = Math.max(6, (tfov / 2) * pxPerDeg());
+  const off = offTarget();
+  if (off) {
+    ctx.strokeStyle = 'rgba(200,205,220,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.arc(CX, CY, rFov, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(CX - 5, CY); ctx.lineTo(CX + 5, CY); ctx.moveTo(CX, CY - 5); ctx.lineTo(CX, CY + 5); ctx.stroke();
+    ctx.lineWidth = 1;
+  }
+  // telescope reticle + eyepiece FoV circle (red) where the telescope is pointing
+  const raw = project(state.scope.az, state.scope.alt);
+  const V = updateBasis.view, M = 26; // visible map area (not under toolbar/panels), with a margin
+  const hidden = !raw || raw[0] < V.lx + M || raw[0] > V.rx - M || raw[1] < V.ty + M || raw[1] > V.by - M;
+  const sp = raw && raw[0] > -50 && raw[0] < W + 50 && raw[1] > -50 && raw[1] < H + 50 ? raw : null;
+  if (sp) {
+    const r = rFov;
+    ctx.strokeStyle = C.scope; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(sp[0], sp[1], r, 0, 7); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(sp[0] - r - 14, sp[1]); ctx.lineTo(sp[0] - r - 3, sp[1]); ctx.moveTo(sp[0] + r + 3, sp[1]); ctx.lineTo(sp[0] + r + 14, sp[1]);
+    ctx.moveTo(sp[0], sp[1] - r - 14); ctx.lineTo(sp[0], sp[1] - r - 3); ctx.moveTo(sp[0], sp[1] + r + 3); ctx.lineTo(sp[0], sp[1] + r + 14);
+    ctx.stroke(); ctx.lineWidth = 1;
+    ctx.font = '11px Segoe UI, sans-serif'; ctx.fillStyle = C.scope;
+    ctx.fillText(`🔭 ${tfov.toFixed(1)}° view`, sp[0] + r + 6, sp[1] - r - 2);
+  }
+  if (hidden) {
+    // telescope is under the toolbar/panels or off screen: arrow on the edge of the visible map
+    let ang;
+    if (raw) ang = Math.atan2(raw[1] - CY, raw[0] - CX);
+    else { const v = vec(state.scope.az, state.scope.alt); ang = Math.atan2(-dot(v, basis.u), dot(v, basis.r)); }
+    const c = Math.cos(ang), s = Math.sin(ang), E = M + 4;
+    const t = Math.min(c > 0 ? (V.rx - E - CX) / c : c < 0 ? (V.lx + E - CX) / c : Infinity,
+                       s > 0 ? (V.by - E - CY) / s : s < 0 ? (V.ty + E - CY) / s : Infinity);
+    const ex = CX + c * t, ey = CY + s * t;
+    ctx.fillStyle = C.scope; ctx.font = 'bold 13px Segoe UI, sans-serif';
+    ctx.save(); ctx.translate(ex, ey); ctx.rotate(ang);
+    ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-6, -8); ctx.lineTo(-6, 8); ctx.fill(); ctx.restore();
+    const label = '🔭 telescope', lw = ctx.measureText(label).width;
+    ctx.fillText(label, Math.max(V.lx + 4, Math.min(V.rx - lw - 4, ex - lw / 2 - c * (lw / 2 + 18))), ey - s * 24 + 4);
+  }
+  $('fovRead').textContent = `${state.fov < 10 ? state.fov.toFixed(1) : Math.round(state.fov)}°`;
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  $('compassTxt').textContent = `Looking ${dirs[Math.round(state.az / 45) % 8]} · ${Math.round(state.alt)}° up`;
+  $('roAltAz').textContent = `Alt ${state.scope.alt.toFixed(1)}° · Az ${state.scope.az.toFixed(1)}°`;
+}
+
+// ---------------------------------------------------------------- map interaction
+const pointers = new Map();
+let pinchStart = null, dragMoved = false;
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  dragMoved = false;
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    pinchStart = { d: Math.hypot(a.x - b.x, a.y - b.y), fov: state.fov };
+  }
+});
+canvas.addEventListener('pointermove', (e) => {
+  const prev = pointers.get(e.pointerId); if (!prev) return;
+  const cur = { x: e.clientX, y: e.clientY };
+  pointers.set(e.pointerId, cur);
+  if (pointers.size === 2 && pinchStart) {
+    const [a, b] = [...pointers.values()];
+    setFov(pinchStart.fov * pinchStart.d / Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)));
+    return;
+  }
+  const dx = cur.x - prev.x, dy = cur.y - prev.y;
+  if (Math.abs(dx) + Math.abs(dy) > 1) dragMoved = true;
+  if (!dragMoved) return;
+  stopFly();
+  setFollow('free');
+  const k = 1 / pxPerDeg();
+  state.az = (state.az - dx * k / Math.max(0.2, Math.cos(state.alt * D2R)) + 360) % 360;
+  state.alt = Math.max(-20, Math.min(90, state.alt + dy * k));
+  draw();
+});
+const endPtr = (e) => {
+  const wasTap = pointers.size === 1 && !dragMoved;
+  pointers.delete(e.pointerId); if (pointers.size < 2) pinchStart = null;
+  if (wasTap && e.type === 'pointerup') pick(e.offsetX, e.offsetY);
+};
+canvas.addEventListener('pointerup', endPtr);
+canvas.addEventListener('pointercancel', endPtr);
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); setFov(state.fov * (e.deltaY > 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
+function setFov(f) { state.fov = Math.max(0.5, Math.min(120, f)); draw(); }
+let viewAnim = null;
+// Smoothly move the map centre to a target (a function, so a moving telescope can be chased).
+function flyTo(getTarget, { fov, ms = 900, then } = {}) {
+  const from = { az: state.az, alt: state.alt, fov: state.fov };
+  const t0 = performance.now();
+  const a = (viewAnim = { stop: false });
+  (function step(t) {
+    if (a.stop || viewAnim !== a) return;
+    const k = Math.min(1, (t - t0) / ms), e = 1 - (1 - k) ** 3;
+    const to = getTarget();
+    const daz = ((to.az - from.az + 540) % 360) - 180;
+    state.az = (from.az + daz * e + 360) % 360;
+    state.alt = from.alt + (to.alt - from.alt) * e;
+    if (fov) state.fov = from.fov * (fov / from.fov) ** e;
+    draw();
+    if (k < 1) requestAnimationFrame(step); else { viewAnim = null; then?.(); }
+  })(t0);
+}
+const stopFly = () => { if (viewAnim) viewAnim.stop = true; viewAnim = null; };
+document.querySelectorAll('[data-zoom]').forEach((b) => b.onclick = () => setFov(state.fov * (b.dataset.zoom === 'in' ? 1 / 1.4 : 1.4)));
+$('btnCenterScope').onclick = () => setFollow('scope');
+
+function pick(x, y) {
+  let best = null, bd = 28;
+  for (const o of OBJECTS) {
+    const p = project(o.az, o.alt); if (!p) continue;
+    const d = Math.hypot(p[0] - x, p[1] - y);
+    if (d < bd) { bd = d; best = o; }
+  }
+  if (best) select(best);
+  else { const c = unproject(x, y); toast(`Empty sky at Alt ${c.alt.toFixed(1)}° Az ${c.az.toFixed(1)}° (real app: nearest catalog object)`); }
+}
+
+// ---------------------------------------------------------------- follow modes
+function setFollow(mode, { instant = false } = {}) {
+  const was = state.follow;
+  if (mode !== 'scope') stopFly();
+  state.follow = mode;
+  document.querySelectorAll('[data-follow]').forEach((b) => b.classList.toggle('on', b.dataset.follow === mode));
+  if (mode === 'scope' && was !== 'scope') {
+    if (instant) { state.az = state.scope.az; state.alt = state.scope.alt; draw(); }
+    else { state.follow = 'flying'; flyTo(() => state.scope, { then: () => { if (state.follow === 'flying') state.follow = 'scope'; } }); }
+  }
+  if (mode === 'free') draw();
+  if (mode === 'device') toast('Real app: map follows the tablet/phone orientation (compass + tilt). Hold it up to the sky!');
+}
+document.querySelectorAll('[data-follow]').forEach((b) => b.onclick = () => setFollow(b.dataset.follow));
+
+// ---------------------------------------------------------------- left list
+const LABEL = { moon: 'Moon', planet: 'Planet', star: 'Star', cluster: 'Star cluster', nebula: 'Nebula', galaxy: 'Galaxy' };
+let filter = 'all';
+function visibilityText(o) {
+  if (o.alt < 0) return 'Below the horizon';
+  if (o.alt < 10) return 'Too low right now';
+  return `${Math.round(o.alt)}° up · ${['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(o.az / 45) % 8]}`;
+}
+function renderLeft() {
+  const lv = skyLevel(), moon = OBJECTS.find((x) => x.id === 'moon');
+  $('skyCond').innerHTML = `${lv.icon} <b>${lv.name}</b> <span class="dim">(Bortle ${lv.bortle}${skySetting === 'auto' ? ', from location' : ''})</span> · 🌔 Moon ${Math.round(MOON.illum * 100)}% ${moon.alt > 0 ? '<span class="dim">and up</span>' : '<span class="dim">set</span>'}`;
+  const tiles = OBJECTS.filter((o) => o.alt > 20).map((o) => ({ o, ...seeing(o) }))
+    .filter((t) => t.score >= 3.5).sort((a, b) => b.score - a.score).slice(0, 8);
+  $('highlights').innerHTML = tiles.map(({ o, why }) =>
+    `<button class="tile ${state.sel === o ? 'sel' : ''}" data-id="${o.id}"><span class="ti">${o.icon}</span><span><div class="tn">${o.name}</div><div class="ta">${visibilityText(o)}</div>${why ? `<div class="tw">${why}</div>` : ''}</span></button>`).join('');
+  const q = $('search').value.trim().toLowerCase();
+  const rows = OBJECTS.filter((o) => (filter === 'all' || o.type === filter || (filter === 'planet' && o.type === 'moon')))
+    .filter((o) => !q || (o.name + ' ' + (o.cat || '') + ' ' + (o.con || '')).toLowerCase().includes(q))
+    .sort((a, b) => b.alt - a.alt);
+  $('objlist').innerHTML = rows.map((o) => { const sg = seeing(o); return (
+    `<li data-id="${o.id}" class="${o.alt < 10 ? 'low' : ''} ${sg.loss > 0.6 ? 'faint' : ''} ${state.sel === o ? 'sel' : ''}"><span class="li-i">${o.icon}</span><span>${o.name}${o.cat && o.cat !== o.name ? ` <span class="dim">${o.cat}</span>` : ''}${sg.why && o.alt > 10 ? `<div class="tw">${sg.why}</div>` : ''}</span><span class="li-a">${o.alt < 0 ? 'set' : Math.round(o.alt) + '°'}</span></li>`); }).join('')
+    + `<li class="dim" style="cursor:default">Real app: ~13,000 more from OpenNGC + online lookup</li>`;
+  $('listCount').textContent = `${rows.length} shown`;
+}
+$('left').addEventListener('click', (e) => {
+  const el = e.target.closest('[data-id]'); if (!el) return;
+  select(OBJECTS.find((o) => o.id === el.dataset.id), { fly: true });
+});
+$('search').addEventListener('input', renderLeft);
+$('skyCond').onclick = () => { showPanel('setup'); $('setSky').focus(); toast('Sky darkness is set in Setup. Automatic uses a light-pollution map for your location.'); };
+document.querySelectorAll('.fchip').forEach((b) => b.onclick = () => {
+  filter = b.dataset.f;
+  document.querySelectorAll('.fchip').forEach((x) => x.classList.toggle('on', x === b));
+  renderLeft();
+});
+
+// ---------------------------------------------------------------- info panel
+function select(o, { fly = false } = {}) {
+  state.sel = o;
+  showPanel('info');
+  renderInfo(); renderLeft(); renderEpButton();
+  if (fly) { setFollow('free'); flyTo(() => o, { fov: Math.min(state.fov, 40) }); } else draw();
+}
+function renderInfo() {
+  const o = state.sel;
+  $('infoIcon').textContent = o.icon;
+  $('infoName').textContent = o.name;
+  $('infoType').textContent = [LABEL[o.type], o.cat, o.con && `in ${o.con}`].filter(Boolean).join(' · ');
+  $('infoFact').textContent = o.fact;
+  const stats = { ...o.stats, 'Height in sky': o.alt < 0 ? 'below horizon' : `${o.alt.toFixed(0)}°`, Brightness: o.stats.Brightness || `mag ${o.mag}` };
+  $('infoStats').innerHTML = Object.entries(stats).map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  const vis = $('infoVis');
+  const reachable = o.alt >= 10;
+  vis.className = `visibility ${reachable ? '' : 'bad'}`;
+  const sg = seeing(o);
+  vis.textContent = reachable
+    ? `${sg.loss > 0.6 ? '⚠' : '✅'} Up now: ${visibilityText(o)}. ${sg.why ? sg.why + '.' : 'Good time to look!'}`
+    : o.alt < 0 ? '🌍 Below the horizon right now. (Real app: "rises at 4:40 AM")' : '⬇ Too low — trees and houses are in the way. Wait for it to rise higher.';
+  $('btnGoto').disabled = !reachable;
+  renderEyepiece();
+}
+function renderEyepiece() {
+  const o = state.sel;
+  const rec = eyepieceFor(o);
+  const { mag, tfov } = epNumbers(rec.f);
+  $('epMain').innerHTML = `Zoom to <b>${rec.f} mm</b>`;
+  $('epSub').textContent = `${Math.round(mag)}× · ${tfov.toFixed(2)}° view. ${rec.why}`;
+  $('epYours').innerHTML = state.ep.f === rec.f ? '✅ That\'s what you have in.'
+    : `You have <b>${epName(state.ep.f)}</b> in. Change it in the <b>👁️</b> menu at the top.`;
+  // preview: simulated eyepiece view
+  const c = $('epCanvas').getContext('2d'), R = 60;
+  c.clearRect(0, 0, 120, 120);
+  c.save(); c.beginPath(); c.arc(R, R, R, 0, 7); c.clip();
+  c.fillStyle = '#02030a'; c.fillRect(0, 0, 120, 120);
+  const pxDeg = 120 / tfov;
+  const sz = Math.max(2, (o.size / 60) * pxDeg);
+  seed = 99;
+  c.fillStyle = '#fff';
+  for (let i = 0; i < 25; i++) { c.globalAlpha = 0.3 + rnd() * 0.6; c.beginPath(); c.arc(rnd() * 120, rnd() * 120, 0.6 + rnd(), 0, 7); c.fill(); }
+  c.globalAlpha = 1;
+  if (o.type === 'moon') { c.fillStyle = '#efe7c6'; c.beginPath(); c.arc(R, R, sz / 2, 0, 7); c.fill(); c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.arc(R + sz * 0.38, R, sz / 2, -1.3, 1.3); c.fill(); }
+  else if (o.type === 'planet') {
+    c.fillStyle = o.id === 'jupiter' ? '#f2c38b' : '#e8d49a'; c.beginPath(); c.arc(R, R, Math.max(2, sz / 2), 0, 7); c.fill();
+    if (o.id === 'saturn') { c.strokeStyle = '#e8d49a'; c.lineWidth = Math.max(1, sz / 10); c.beginPath(); c.ellipse(R, R, sz * 1.1, sz * 0.35, -0.3, 0, 7); c.stroke(); }
+    if (o.id === 'jupiter') { c.fillStyle = '#fff'; for (const dx of [-3.2, -1.6, 2.2, 4.5]) { c.beginPath(); c.arc(R + dx * sz, R, 1.1, 0, 7); c.fill(); } }
+  } else if (o.type === 'star') { c.fillStyle = '#fff'; c.beginPath(); c.arc(R, R, 2.6, 0, 7); c.fill(); if (o.id === 'mizar') { c.beginPath(); c.arc(R + sz * 0.9, R - sz * 0.3, 1.8, 0, 7); c.fill(); } }
+  else {
+    const grad = c.createRadialGradient(R, R, 0, R, R, sz / 2);
+    const col = o.type === 'galaxy' ? '220,200,255' : o.type === 'nebula' ? '170,240,220' : '200,220,255';
+    grad.addColorStop(0, `rgba(${col},${o.type === 'cluster' ? 0.15 : 0.55})`); grad.addColorStop(1, `rgba(${col},0)`);
+    c.fillStyle = grad;
+    c.beginPath(); if (o.type === 'galaxy') c.ellipse(R, R, sz / 2, sz / 5, 0.6, 0, 7); else c.arc(R, R, sz / 2, 0, 7); c.fill();
+    if (o.type === 'cluster') { c.fillStyle = '#dfe9ff'; for (let i = 0; i < 40; i++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * sz / 2; c.beginPath(); c.arc(R + Math.cos(a) * d, R + Math.sin(a) * d, 0.7 + rnd(), 0, 7); c.fill(); } }
+  }
+  c.restore();
+  c.strokeStyle = '#444'; c.lineWidth = 2; c.beginPath(); c.arc(R, R, R - 1, 0, 7); c.stroke();
+  draw();
+}
+// ---------------------------------------------------------------- toolbar eyepiece menu
+function renderEpButton() {
+  $('epNow').textContent = epName(state.ep.f);
+  const rec = state.sel ? eyepieceFor(state.sel).f : null;
+  $('epTip').classList.toggle('hidden', rec === null || rec === state.ep.f);
+}
+function placeMenu(menu, btn) {
+  menu.classList.remove('hidden');
+  const b = btn.getBoundingClientRect();
+  menu.style.top = `${b.bottom + 8}px`;
+  menu.style.left = `${Math.max(8, Math.min(window.innerWidth - menu.offsetWidth - 8, b.left))}px`;
+}
+function closeMenus() { document.querySelectorAll('.menu').forEach((m) => m.classList.add('hidden')); }
+$('btnEp').onclick = (e) => {
+  e.stopPropagation();
+  const menu = $('epMenu');
+  if (!menu.classList.contains('hidden')) return closeMenus();
+  closeMenus();
+  const rec = state.sel ? eyepieceFor(state.sel).f : null;
+  const choices = epChoices();
+  menu.innerHTML = `<h4>Which eyepiece is in?</h4>` + (choices.length ? '' : '<div class="note">No eyepieces. Add one in Setup.</div>') + choices.map((c) => {
+    const { mag, tfov } = epNumbers(c.f);
+    return `<button data-f="${c.f}" class="${state.ep.f === c.f ? 'on' : ''}">
+      <span><b>${c.f} mm</b> · ${c.type}<br><span class="dim small">${Math.round(mag)}× · ${tfov.toFixed(2)}° view</span></span>
+      ${c.f === rec ? `<span class="best">⭐ best for ${state.sel.name}</span>` : mag > MAX_USEFUL_MAG ? '<span class="warnt">⚠ blurry</span>' : ''}</button>`;
+  }).join('') + `<div class="note">This tells the app what is in the telescope, so the circle on the map shows what you will see.</div>`;
+  placeMenu(menu, $('btnEp'));
+};
+$('epMenu').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-f]'); if (!b) return;
+  state.ep.f = Number(b.dataset.f);
+  closeMenus(); renderEpButton(); renderEyepiece();
+  if (state.ep.f < 7) toast(`⚠ 2 mm = 330×. More than this telescope can show sharply (max ~${MAX_USEFUL_MAG}×): dim, blurry and shaky.`);
+});
+document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) closeMenus(); });
+
+// ---------------------------------------------------------------- panels
+function showPanel(name) {
+  document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.panel === name));
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === `panel-${name}`));
+}
+document.querySelectorAll('[data-panel]').forEach((b) => b.onclick = () => showPanel(b.dataset.panel));
+
+// ---------------------------------------------------------------- goto + countdown + e-stop
+let cdTimer = null;
+$('btnGoto').onclick = () => { if (state.follow === 'free' && offTarget()) setFollow('scope'); startCountdown(state.sel); };
+// a catalog object inside the eyepiece view around c, else "this spot"
+function targetAt(c) {
+  const { tfov } = epNumbers(state.ep.f);
+  const near = OBJECTS.map((o) => ({ o, d: angSep(o, c) })).filter((x) => x.d < Math.max(tfov / 2, 0.75)).sort((a, b) => a.d - b.d)[0];
+  return near ? near.o : { name: 'this spot', az: c.az, alt: c.alt, type: 'spot' };
+}
+// Track wherever the telescope is pointing now. Only starts tracking; never changes the alignment.
+function trackSpot() {
+  if (state.slewing) return;
+  const t = targetAt(state.scope);
+  setTracking(t);
+  toast(`📌 Tracking ${t.name}. It will stay in view as the sky turns.`);
+}
+// Point at the map centre: Free mode = where the map is; Telescope mode = where it already points (resume).
+function pointHere() {
+  const c = { az: state.az, alt: state.alt };
+  const { tfov } = epNumbers(state.ep.f);
+  if (angSep(c, state.scope) < tfov / 2) return trackSpot(); // already there: just (re)start tracking
+  const minAlt = Number(document.querySelector('[data-setting="Lowest height"]').value) || 10;
+  if (c.alt < minAlt) return toast(`⬇ That spot is too low (below ${minAlt}°). Pick somewhere higher in the sky.`);
+  const target = targetAt(c);
+  if (target.type !== 'spot') select(target);
+  startCountdown(target);
+}
+$('btnTrackSpot').onclick = trackSpot;
+function startCountdown(o) {
+  let n = 3;
+  $('cdTarget').textContent = o.name; $('cdNum').textContent = n;
+  $('countdown').classList.remove('hidden');
+  clearInterval(cdTimer);
+  cdTimer = setInterval(() => {
+    n--;
+    if (n > 0) { $('cdNum').textContent = n; return; }
+    clearInterval(cdTimer); $('countdown').classList.add('hidden');
+    slewTo(o);
+  }, 1000);
+}
+function cancelCountdown(msg) { clearInterval(cdTimer); $('countdown').classList.add('hidden'); if (msg) toast(msg); }
+$('cdCancel').onclick = () => cancelCountdown('Go-to cancelled.');
+$('cdStop').onclick = () => estop();
+function slewTo(o) {
+  setTracking(null);
+  $('roMotors').textContent = 'slewing…';
+  const from = { ...state.scope };
+  let daz = ((o.az - from.az + 540) % 360) - 180;
+  const dalt = o.alt - from.alt;
+  const dist = Math.hypot(daz, dalt), dur = Math.max(800, dist / 25 * 1000); // mock: 25°/s (real GT ~3-4°/s)
+  const t0 = performance.now();
+  state.slewing = { cancel: false };
+  const s = state.slewing;
+  setTracking(null); $('trackName').textContent = o.name; $('roMotors').textContent = 'slewing…';
+  (function step(t) {
+    if (s.cancel) return;
+    const k = Math.min(1, (t - t0) / dur), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+    state.scope = { az: (from.az + daz * e + 360) % 360, alt: from.alt + dalt * e };
+    if (state.follow === 'scope') { state.az = state.scope.az; state.alt = state.scope.alt; }
+    draw();
+    if (k < 1) requestAnimationFrame(step);
+    else {
+      state.slewing = null; setTracking(o); draw();
+      toast(`Arrived at ${o.name}! Look in the eyepiece 👀`);
+    }
+  })(t0);
+}
+function setTracking(o) {
+  state.tracking = o || null;
+  $('trackChip').classList.toggle('off', !o && !state.slewing);
+  $('trackVerb').textContent = o ? 'Tracking' : state.slewing ? 'Moving' : 'Telescope';
+  $('trackName').textContent = o ? o.name : state.slewing ? '…' : 'stopped';
+  $('roMotors').textContent = o ? `tracking ${o.name}` : 'idle';
+}
+$('trackChip').onclick = (e) => {
+  e.stopPropagation();
+  const menu = $('trackMenu');
+  if (!menu.classList.contains('hidden')) return closeMenus();
+  closeMenus();
+  const t = state.tracking;
+  menu.innerHTML = `<h4>${t ? `Following ${t.name} as the sky turns` : 'Telescope is not moving'}</h4>
+    <button data-a="here" ${state.slewing ? 'disabled' : ''}>🎯 Point telescope here <span class="dim small">${offTarget() ? 'map centre' : t ? '' : 'resume tracking'}</span></button>
+    ${t ? '<button data-a="stop">⏸ Pause tracking <span class="dim small">stays pointed here</span></button>' : ''}
+    <div class="note">Tracking starts by itself after every go-to. In Free mode, “here” is the grey circle in the middle of the map. The big STOP button stops everything.</div>`;
+  placeMenu(menu, $('trackChip'));
+};
+$('trackMenu').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  closeMenus();
+  if (b.dataset.a === 'here') pointHere();
+  if (b.dataset.a === 'stop') { const n = state.tracking.name; setTracking(null); toast(`Stopped following ${n}. It will slowly drift out of view.`); }
+});
+function estop() {
+  cancelCountdown();
+  if (state.slewing) state.slewing.cancel = true;
+  state.slewing = null;
+  setTracking(null);
+  toast('🛑 Stopped. Telescope motors are off.');
+}
+$('btnEstop').onclick = estop;
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches('input, select')) return;
+  if (e.key === ' ' || e.key === 'Escape') { e.preventDefault(); estop(); }
+});
+
+// ---------------------------------------------------------------- joystick (mock: moves reticle)
+(() => {
+  const joy = $('joy'), knob = $('knob');
+  let active = null, vec2 = [0, 0], raf = null;
+  const R = 110 - 38;
+  function setKnob(x, y) { knob.style.transform = `translate(${x}px, ${y}px)`; }
+  joy.addEventListener('pointerdown', (e) => { joy.setPointerCapture(e.pointerId); active = e.pointerId; move(e); loop(); });
+  joy.addEventListener('pointermove', (e) => { if (e.pointerId === active) move(e); });
+  const end = () => { active = null; vec2 = [0, 0]; setKnob(0, 0); cancelAnimationFrame(raf); $('roMotors').textContent = 'idle'; };
+  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+  function move(e) {
+    const b = joy.getBoundingClientRect();
+    let x = e.clientX - (b.left + b.width / 2), y = e.clientY - (b.top + b.height / 2);
+    const l = Math.hypot(x, y); if (l > R) { x *= R / l; y *= R / l; }
+    setKnob(x, y); vec2 = [x / R, -y / R];
+  }
+  function loop() {
+    raf = requestAnimationFrame(loop);
+    if (!active) return;
+    const max = Number($('maxRate').value);
+    const mag = Math.hypot(...vec2), rate = Math.round(mag * max);
+    $('roMotors').textContent = rate ? `rate ${rate} → AZM ${vec2[0] > 0.15 ? '+' : vec2[0] < -0.15 ? '−' : '0'} ALT ${vec2[1] > 0.15 ? '+' : vec2[1] < -0.15 ? '−' : '0'}` : 'idle';
+    const degPerFrame = [0, 0.0005, 0.001, 0.003, 0.01, 0.03, 0.08, 0.15, 0.3, 0.5][rate] * 4;
+    state.scope.az = (state.scope.az + vec2[0] * degPerFrame + 360) % 360;
+    state.scope.alt = Math.max(-5, Math.min(90, state.scope.alt + vec2[1] * degPerFrame));
+    setTracking(null);
+    if (state.follow === 'scope') { state.az = state.scope.az; state.alt = state.scope.alt; }
+    draw();
+  }
+})();
+$('maxRate').oninput = () => $('maxRateVal').textContent = $('maxRate').value;
+
+// ---------------------------------------------------------------- night mode
+$('btnNight').onclick = () => { document.body.classList.toggle('night'); $('btnNight').classList.toggle('on'); };
+
+// ---------------------------------------------------------------- toast
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 3200); }
+
+// ---------------------------------------------------------------- modals
+const modal = $('modal'), body = $('modalBody');
+function openModal(html, onMount) { body.innerHTML = html; modal.classList.remove('hidden'); onMount?.(body); }
+function closeModal() { modal.classList.add('hidden'); }
+modal.addEventListener('click', (e) => { if (e.target === modal || e.target.closest('[data-close]')) closeModal(); });
+
+const ALIGN_STEPS = [
+  { t: 'Where?', html: () => `
+    <h2>Where are you? 📍</h2>
+    <p class="dim">The sky looks different from every place on Earth, so the telescope needs to know where you are and what time it is.</p>
+    <div class="choice" style="grid-template-columns:1fr"><button class="on">⭐ Same place as last time: <b>Philadelphia, PA</b> <span class="dim">(saved 26 Dec)</span></button></div>
+    <div class="dim small" style="margin:6px 2px">…or somewhere new:</div>
+    <div class="choice"><button>📡 Use this device's location</button><button>🔢 Type a ZIP code</button><button>🗺️ Pick on a map</button></div>
+    <div class="mapbox">[ map / ZIP entry appears here when "somewhere new" is picked ]</div>
+    <p>🕘 Time from this device: <b>Sat 26 Dec 2026, 9:00 PM EST</b> ✓</p>` },
+  { t: 'Set up', html: () => `
+    <h2>Set up the telescope 🔭</h2>
+    <div class="illus">🧭 ➡ 🔭</div>
+    <div class="checklist">
+      ☐ Put the tripod on firm, flat ground<br>
+      ☐ Make the tripod level (use the bubble level)<br>
+      ☐ Point the tube <b>North</b> <span class="dim">(compass says: turn a little left ↺)</span><br>
+      ☐ Make the tube <b>level</b> with the ground<br>
+      ☐ Turn the power switch ON
+    </div>
+    <p class="dim">Grown-up tip: Polaris (the North Star) is straight north. The phone compass helps, but stay away from metal.</p>` },
+  { t: 'Star 1', html: () => `
+    <h2>First alignment star ⭐</h2>
+    <p>We picked a bright one that is easy to find: <b>Capella</b> (high in the east, very bright, yellow).</p>
+    <div class="choice"><button class="on">Capella<br><small class="dim">bright · NE · 50° up</small></button><button>Jupiter<br><small class="dim">brightest · E · 35° up</small></button><button>Sirius<br><small class="dim">bright · SE · 18° up</small></button></div>
+    <ol><li>Press <b>Go there</b>. The telescope moves close to the star.</li>
+    <li>Look through the <b>red dot finder</b>. Use the joystick to put the star on the red dot.</li>
+    <li>Look in the <b>eyepiece (21 mm)</b> and nudge it to the middle.</li></ol>
+    <div class="row gap"><button class="big go" style="padding:10px 16px">Go there 🚀</button><button class="secondary">🕹️ Show joystick</button><button class="big secondary" style="padding:10px 16px">✅ It's in the middle!</button></div>` },
+  { t: 'Star 2', html: () => `
+    <h2>Second star (makes it more accurate) ✨</h2>
+    <p>Now let's do one more, far away from the first: <b>Sirius</b> in the south-east.</p>
+    <p class="dim">You can skip this — one star is enough for the Moon and planets.</p>
+    <div class="row gap"><button class="big go" style="padding:10px 16px">Go there 🚀</button><button class="big secondary" style="padding:10px 16px">✅ It's in the middle!</button><button class="secondary">Skip</button></div>` },
+  { t: 'Done', html: () => `
+    <h2>All set! 🎉</h2>
+    <div class="illus">🌌</div>
+    <p>Pointing accuracy: <b>about 0.3°</b> — that's well inside your 1.3° view.</p>
+    <p>Try one of <b>Tonight's best</b> on the left. Tip: if something isn't quite centred after a go-to, center it with the joystick and press <b>📌 Track this spot</b> on the Drive tab.</p>` },
+];
+function openAlign(i = 0) {
+  const steps = ALIGN_STEPS.map((s, k) => `<div class="st ${k < i ? 'done' : k === i ? 'cur' : ''}"><div class="b"></div>${s.t}</div>`).join('');
+  openModal(`<div class="steps">${steps}</div><div class="step-body">${ALIGN_STEPS[i].html()}</div>
+    <div class="step-nav"><button class="secondary" id="stBack" ${i === 0 ? 'disabled' : ''}>← Back</button>
+    <button class="big go" id="stNext" style="padding:10px 22px">${i === ALIGN_STEPS.length - 1 ? 'Start observing' : 'Next →'}</button></div>`, (el) => {
+    el.querySelector('#stBack').onclick = () => openAlign(i - 1);
+    el.querySelector('#stNext').onclick = () => (i === ALIGN_STEPS.length - 1 ? closeModal() : openAlign(i + 1));
+    el.querySelectorAll('.choice').forEach((ch) => ch.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      ch.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    }));
+  });
+}
+function openConnect() {
+  openModal(`
+    <h2>Connect the telescope 🔌</h2>
+    <div class="choice">
+      <button class="on">🔌 USB cable<br><small class="dim">FT232R adapter</small></button>
+      <button>🎮 Practice mode<br><small class="dim">simulated telescope</small></button>
+      <button disabled style="opacity:.4">📶 Bluetooth<br><small class="dim">future</small></button>
+    </div>
+    <ol class="checklist" style="font-size:15px;line-height:1.8">
+      <li>Plug the cable into the telescope's hand-control socket and the computer. ✅ <span class="dim">adapter found (remembered from last time)</span></li>
+      <li>Turn on the telescope power. ✅ <span class="dim">motors answered: AZM v4.21, ALT v4.21</span></li>
+    </ol>
+    <p class="dim">First time only: the browser asks which device to use — pick <b>FT232R USB UART</b>. After that it reconnects automatically.</p>
+    <div class="row gap"><button class="big go" style="padding:10px 16px" data-close>Connected ✓</button><button class="secondary">Choose a different adapter…</button></div>`);
+}
+function openWhere() { openAlign(0); }
+document.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => ({ align: openAlign, connect: openConnect, where: openWhere })[b.dataset.open]());
+
+// ---------------------------------------------------------------- settings: edit → Save → Confirm / Cancel
+const settingEls = [...document.querySelectorAll('[data-setting]')];
+const valOf = (el) => (el.type === 'checkbox' ? (el.checked ? el.dataset.on || 'on' : el.dataset.off || 'off') : el.value);
+const textOf = (el, v) => (el.tagName === 'SELECT' ? [...el.options].find((o) => o.value === v)?.text ?? v : v);
+const keyOf = (el) => (el.type === 'checkbox' ? (el.checked ? 'on' : 'off') : el.value);
+let savedSettings = Object.fromEntries(settingEls.map((el) => [el.dataset.setting, keyOf(el)]));
+let confirming = false;
+function pendingChanges() {
+  return settingEls.filter((el) => keyOf(el) !== savedSettings[el.dataset.setting]).map((el) => {
+    const from = savedSettings[el.dataset.setting];
+    const fromTxt = el.type === 'checkbox' ? (from === 'on' ? el.dataset.on || 'on' : el.dataset.off || 'off') : textOf(el, from);
+    return { name: el.dataset.setting, from: fromTxt, to: el.type === 'checkbox' ? valOf(el) : textOf(el, el.value) };
+  });
+}
+function refreshSaveBar() {
+  document.querySelectorAll('.ep-item').forEach((row) => { const cb = row.querySelector('input'); if (cb) row.classList.toggle('removed', !cb.checked); });
+  const ch = pendingChanges(), n = ch.length;
+  if (!n) confirming = false;
+  $('panel-setup').classList.toggle('confirming', confirming);
+  $('pendingList').classList.toggle('hidden', !confirming);
+  $('pendingList').innerHTML = confirming ? `<div class="confirm-q">Grown-up check: save these?</div>` + ch.map((c) => `<li><b>${c.name}</b>: <s>${c.from}</s> → <b>${c.to}</b></li>`).join('') : '';
+  const save = $('btnSaveSettings'), undo = $('btnUndoSettings');
+  save.disabled = undo.disabled = !n;
+  save.textContent = confirming ? '✓ Confirm' : n ? `Save ${n} change${n > 1 ? 's' : ''}` : 'Save changes';
+  undo.textContent = confirming ? 'Cancel' : 'Undo';
+}
+settingEls.forEach((el) => { el.addEventListener('change', refreshSaveBar); el.addEventListener('input', refreshSaveBar); });
+document.querySelectorAll('.ep-item .rm').forEach((b) => b.onclick = () => {
+  const cb = b.closest('.ep-item').querySelector('input');
+  cb.checked = !cb.checked;
+  b.textContent = cb.checked ? '✕' : '↺'; b.title = cb.checked ? 'Remove this eyepiece' : 'Keep this eyepiece';
+  refreshSaveBar();
+});
+function revertSettings() {
+  for (const el of settingEls) {
+    const v = savedSettings[el.dataset.setting];
+    if (el.type === 'checkbox') el.checked = v === 'on'; else el.value = v;
+  }
+  document.querySelectorAll('.ep-item .rm').forEach((b) => { b.textContent = '✕'; b.title = 'Remove this eyepiece'; });
+  refreshSaveBar();
+}
+$('btnUndoSettings').onclick = () => { if (confirming) { confirming = false; refreshSaveBar(); } else revertSettings(); };
+$('btnSaveSettings').onclick = () => {
+  if (!confirming) { confirming = true; refreshSaveBar(); return; }
+  savedSettings = Object.fromEntries(settingEls.map((x) => [x.dataset.setting, keyOf(x)]));
+  confirming = false;
+  applySettings(); refreshSaveBar();
+  toast('Settings saved on this device ✓');
+};
+function applySettings() {
+  skySetting = savedSettings['Sky darkness'];
+  state.showLines = savedSettings['Constellation lines'] === 'on';
+  if (!epChoices().some((c) => c.f === state.ep.f) && epChoices().length) state.ep.f = epChoices().at(-1).f;
+  renderLeft(); renderInfo(); renderEpButton(); draw();
+}
+
+// ---------------------------------------------------------------- boot
+window.addEventListener('resize', resize);
+resize();
+state.az = state.scope.az; state.alt = state.scope.alt;
+setFollow('scope', { instant: true });
+renderLeft();
+renderInfo();
+renderEpButton();
