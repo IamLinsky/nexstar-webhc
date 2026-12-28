@@ -22,6 +22,14 @@ export class CancelledError extends Error {
   }
 }
 
+/** Another device held the bus for too long, so the frame was not sent. */
+class BusBusyError extends Error {
+  constructor() {
+    super('bus busy (BUSY held low > 250 ms)');
+    this.name = 'BusBusyError';
+  }
+}
+
 // When a STOP is waiting, a reply that is probably already on its way gets this long to arrive.
 const STOP_GRACE_MS = 60;
 
@@ -400,7 +408,7 @@ export class AuxBus extends EventTarget {
     if (this.opts.senseBusy && this.opts.busyOut !== 'none') {
       const t0 = performance.now();
       while (await this.busyIsLow()) {
-        if (performance.now() - t0 > 250) throw new Error('bus busy (BUSY held low > 250 ms)');
+        if (performance.now() - t0 > 250) throw new BusBusyError();
         await sleep(5);
         if (job) await this.letStopsPass(job);
       }
@@ -435,23 +443,34 @@ export class AuxBus extends EventTarget {
    * To stop a motor use stop(), which doesn't wait its turn.
    * @returns reply frame, or null if none (after retries)
    * @throws {CancelledError} if it would move an axis that has since been told to stop
+   * @throws {BusBusyError} if the bus was busy at every try, so the command was never sent
    */
   request(dst, cmd, data = [], { expectReply = true, timeoutMs, retries } = {}) {
     timeoutMs ??= this.opts.replyTimeoutMs;
     retries ??= this.opts.retries;
     const bytes = encode(this.opts.src, dst, cmd, data);
     return this.exclusive(async (job) => {
+      let sent = false, busy = null;
       for (let attempt = 0; attempt <= retries; attempt++) {
         if (attempt) {
           this.log('warn', `retry ${attempt}/${retries}`);
           await this.pause(100); // HBG3: retry after >=100 ms
         }
-        if (!expectReply) {
-          await this.writeFrame(bytes, job);
-          return null;
+        let r;
+        try {
+          if (!expectReply) {
+            await this.writeFrame(bytes, job);
+            return null;
+          }
+          r = await this.exchange(bytes, this.replyFrom(dst, cmd), timeoutMs, job);
+        } catch (e) {
+          if (!(e instanceof BusBusyError)) throw e;
+          busy = e;
+          this.log('warn', `cmd 0x${cmd.toString(16)} to 0x${dst.toString(16)} not sent: ${e.message}`);
+          continue;
         }
-        const r = await this.exchange(bytes, this.replyFrom(dst, cmd), timeoutMs, job);
         if (r) return r;
+        sent = true;
         if (this.stops.size) {
           attempt--; // cut short by a STOP, so this try doesn't count
           continue;
@@ -459,6 +478,7 @@ export class AuxBus extends EventTarget {
         this.stats.timeouts++;
         this.log('warn', `no reply from 0x${dst.toString(16)} to cmd 0x${cmd.toString(16)}`);
       }
+      if (busy && !sent) throw busy; // null would mean "sent, but no reply"
       return null;
     }, { motion: startsMotion(cmd, data) ? dst : null });
   }

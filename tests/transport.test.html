@@ -287,6 +287,52 @@ await t('a read error that Web Serial recovers from does not disconnect', async 
   is([bus.connected, port.closes, seen.lost, seen.errors], [true, 0, 0, ['read error: framing error']]);
   is(!!(await bus.request(AZM, MC.GET_POSITION, [], { retries: 0 })), true);
 });
+// One try waits 250 ms for a busy bus, and the next one starts 100 ms later.
+const busyWarnings = (bus) => {
+  const seen = [];
+  bus.addEventListener('log', (e) => {
+    if (e.detail.kind === 'warn' && e.detail.text.includes('bus busy')) seen.push(e.detail.text);
+  });
+  return seen;
+};
+await t('a request tries again when the bus was busy', async () => {
+  const { port, bus } = await connect();
+  const warnings = busyWarnings(bus);
+  port.busyUntil = performance.now() + 300;
+  is(!!(await bus.request(AZM, MC.GET_POSITION, [], { retries: 2 })), true);
+  is([port.sent.length, warnings.length], [1, 1]);
+});
+await t('a request that finds the bus busy at every try rejects with the busy error', async () => {
+  const { port, bus } = await connect();
+  const warnings = busyWarnings(bus);
+  port.busyUntil = Infinity;
+  const error = await bus.request(AZM, MC.GET_POSITION, [], { retries: 1 }).then(() => null, (e) => e.message);
+  is(error, 'bus busy (BUSY held low > 250 ms)');
+  is([port.sent.length, warnings.length], [0, 2]);
+});
+await t('a STOP cancels the moves that wait for a busy bus', async () => {
+  const { port, bus } = await connect();
+  port.busyUntil = performance.now() + 500;
+  const moves = [5, 9].map((rate) => outcome(bus.request(AZM, MC.MOVE_POS, [rate])));
+  await sleep(300); // the first move is between two tries, the second one is in the queue
+  is(await bus.stop([AZM]), [true]);
+  is(await Promise.all(moves), ['CancelledError', 'CancelledError']);
+  await sleep(500);
+  is([port.movesTo(AZM).length, port.stopsTo(AZM).length], [0, 1]);
+});
+await t('a STOP for the other axis goes out as soon as a busy bus is free', async () => {
+  // The STOP comes during the first try, during the pause, and during the second try.
+  for (const [stopAt, freeAt] of [[100, 500], [270, 280], [400, 500]]) {
+    const { port, bus } = await connect();
+    port.busyUntil = performance.now() + freeAt;
+    const read = outcome(bus.request(AZM, MC.GET_POSITION));
+    await sleep(stopAt);
+    is(await bus.stop([ALT]), [true]);
+    under(port.stopsTo(ALT)[0].t - port.busyUntil, 50);
+    is(await read, 'done');
+    is(port.sent.map((s) => s.dst), [ALT, AZM]);
+  }
+});
 
 out.innerHTML += `\n${pass} passed, ${fail} failed\n`;
 document.title = fail ? `FAIL ${fail}` : `PASS ${pass}`;
