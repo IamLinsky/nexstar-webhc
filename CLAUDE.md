@@ -68,6 +68,7 @@ settings are saved in `localStorage`.
 5. **Manual move:** hold-to-move pad at rate 0–9, with per-axis invert. Keyboard arrows; Space or
    Esc stops, whatever has the focus (except Space in a text box). It also stops on window blur or when the page is hidden.
 6. **GoTo (single axis):** absolute fast or slow, or relative move, polling SLEW_DONE until done.
+   The axis is stopped if it stalls, stops answering, or takes far too long.
 7. **Raw command:** send any MC command or raw bytes. The log has Clear and Copy.
 
 The bring-up checklist is in `README.md`. Wiring and safety are in `docs/wiring.md`: identify
