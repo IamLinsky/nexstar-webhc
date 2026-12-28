@@ -69,7 +69,7 @@ settings are saved in `localStorage`.
 4. **Position:** read both axes (with 2 Hz polling), or set both to 0.
 5. **Manual move:** hold-to-move pad at rate 1–9 (rate 0 is only sent as the stop), with per-axis
    invert. Keyboard arrows; Space or
-   Esc stops, whatever has the focus (except Space in a text box). It also stops on window blur or when the page is hidden.
+   Esc stops, whatever has the focus (except Space in a text box). It also stops on window blur, when the page is hidden, or when a move isn't acknowledged.
 6. **GoTo (single axis):** absolute fast or slow, or relative move, polling SLEW_DONE until done.
    The axis is stopped if it stalls, stops answering, or takes far too long.
 7. **Raw command:** send any MC command or raw bytes. The log has Clear and Copy.

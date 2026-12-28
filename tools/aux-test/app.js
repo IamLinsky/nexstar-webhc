@@ -321,10 +321,25 @@ async function stopAll() {
   if (!bus.connected) return;
   await stopAxes('azm', 'alt');
 }
-function startHold(axis, dir, src) {
+/** A move got no acknowledgement. The motor may have heard it all the same, so stop the axis. */
+async function failMove(axis) {
+  if (!bus.connected) return;
+  const name = axis.toUpperCase();
+  addLog('error', `${name} did not confirm the move, but it may be moving: sending STOP`);
+  endGoto(axis, 'stopped', 'pill'); // the STOP ends a go-to on this axis too
+  if (await stopAxes(axis)) addLog('info', `${name} stopped`);
+}
+async function startHold(axis, dir, src) {
   if (!bus.connected || held.has(axis)) return;
   held.set(axis, src);
-  move(axis, dir, rate()).catch(logFailure);
+  let r = null;
+  try {
+    r = await move(axis, dir, rate());
+  } catch (e) {
+    logFailure(e);
+    if (e.name === 'CancelledError') return; // a STOP has already gone out
+  }
+  if (!r) await failMove(axis);
 }
 function endHold(axis, src) {
   if (held.get(axis) !== src) return;
@@ -338,7 +353,7 @@ document.querySelectorAll('.dir').forEach((btn) => {
   btn.addEventListener('pointerdown', (e) => {
     btn.setPointerCapture(e.pointerId);
     btn.classList.add('active');
-    startHold(axis, dir, btn);
+    startHold(axis, dir, btn).catch(logFailure);
   });
   const end = () => { btn.classList.remove('active'); endHold(axis, btn); };
   btn.addEventListener('pointerup', end);
@@ -359,7 +374,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.target.matches('input, select, textarea')) return;
   const k = KEYS[e.key];
-  if (k && !e.repeat) { e.preventDefault(); startHold(k[0], k[1], e.key); }
+  if (k && !e.repeat) { e.preventDefault(); startHold(k[0], k[1], e.key).catch(logFailure); }
 });
 document.addEventListener('keyup', (e) => {
   const k = KEYS[e.key];
