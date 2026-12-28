@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8" /><title>transport tests</title>
+<style>body{font:14px ui-monospace,Consolas,monospace;background:#111;color:#ddd;padding:12px}.pass{color:#5c5}.fail{color:#e55}</style>
+</head>
+<body>
+<h3>AUX transport tests (fake serial port, takes a few seconds)</h3>
+<pre id="out"></pre>
+<script type="module">
+import { AuxBus } from '../src/nexstar/transport.js';
+import { DEV, MC, FrameParser, encode } from '../src/nexstar/protocol.js';
+
+const { AZM, ALT } = DEV;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Echoes every frame like the shared DATA wire, and answers for each axis unless it is `silent`.
+class FakePort {
+  constructor({ silent = [], replyMs = 15 } = {}) {
+    this.silent = silent;
+    this.sent = []; // { t, dst, cmd, data }
+    this.busyUntil = 0;
+    this.readable = new ReadableStream({ start: (c) => { this.rx = c; } });
+    this.writable = new WritableStream({
+      write: (bytes) => {
+        const f = new FrameParser().push(bytes).frames[0];
+        this.sent.push({ t: performance.now(), dst: f.dst, cmd: f.cmd, data: [...f.data] });
+        setTimeout(() => this.receive(bytes), 5);
+        if (this.silent.includes(f.dst)) return;
+        const data = f.cmd === MC.GET_POSITION ? [0, 0, 0] : [];
+        setTimeout(() => this.receive(encode(f.dst, f.src, f.cmd, data)), 5 + replyMs);
+      },
+    });
+  }
+  receive(bytes) { try { this.rx.enqueue(Uint8Array.from(bytes)); } catch {} } // closed by then
+  async open() {}
+  async close() {}
+  async setSignals() {}
+  async getSignals() { return { clearToSend: performance.now() < this.busyUntil }; }
+  stopsTo(dst) { return this.sent.filter((s) => s.dst === dst && s.cmd === MC.MOVE_POS && s.data[0] === 0); }
+  movesTo(dst) { return this.sent.filter((s) => s.dst === dst && s.cmd === MC.MOVE_POS && s.data[0] > 0); }
+}
+async function connect(options) {
+  const port = new FakePort(options), bus = new AuxBus();
+  await bus.open(port);
+  return { port, bus };
+}
+const outcome = (p) => p.then(() => 'done', (e) => e.name);
+
+const out = document.getElementById('out');
+let pass = 0, fail = 0;
+async function t(name, fn) {
+  try { await fn(); pass++; out.innerHTML += `<span class="pass">PASS</span> ${name}\n`; }
+  catch (e) { fail++; out.innerHTML += `<span class="fail">FAIL</span> ${name}: ${e.message}\n`; }
+}
+const is = (a, b) => { const A = JSON.stringify(a), B = JSON.stringify(b); if (A !== B) throw new Error(`${A} !== ${B}`); };
+const under = (ms, limit) => { if (!(ms < limit)) throw new Error(`took ${Math.round(ms)} ms, want under ${limit}`); };
+
+await t('STOP reaches both axes and reports their acks', async () => {
+  const { port, bus } = await connect();
+  is(await bus.stop([AZM, ALT]), [true, true]);
+  is([port.stopsTo(AZM).length, port.stopsTo(ALT).length], [1, 1]);
+});
+await t('STOP goes ahead of work already in the queue', async () => {
+  const { port, bus } = await connect();
+  const reads = [1, 2, 3, 4].map(() => bus.request(AZM, MC.GET_POSITION));
+  await bus.stop([AZM, ALT]);
+  is(port.sent.slice(0, 3).map((s) => s.cmd), [MC.GET_POSITION, MC.MOVE_POS, MC.MOVE_POS]);
+  is((await Promise.all(reads)).every(Boolean), true); // the reads still finish afterwards
+});
+await t('a queued move is cancelled, not sent after the STOP', async () => {
+  const { port, bus } = await connect();
+  const read = bus.request(AZM, MC.GET_POSITION);
+  const move = outcome(bus.request(ALT, MC.MOVE_POS, [9]));
+  await bus.stop([AZM, ALT]);
+  is(await move, 'CancelledError');
+  await read; await sleep(100);
+  is(port.movesTo(ALT).length, 0);
+});
+await t('a move waiting for its ack is not sent again after the STOP', async () => {
+  const { port, bus } = await connect({ silent: [AZM] });
+  const move = outcome(bus.request(AZM, MC.MOVE_POS, [9]));
+  await sleep(50);
+  await bus.stop([AZM], { retries: 0 });
+  is(await move, 'CancelledError');
+  await sleep(600);
+  is(port.movesTo(AZM).length, 1);
+  is(port.sent.at(-1).data, [0]); // the last thing sent is the stop
+});
+await t('stopping one axis leaves a queued move for the other axis alone', async () => {
+  const { port, bus } = await connect();
+  const read = bus.request(AZM, MC.GET_POSITION);
+  const move = bus.request(ALT, MC.MOVE_POS, [3]);
+  await bus.stop([AZM]);
+  is(!!(await move), true); await read;
+  is(port.movesTo(ALT).length, 1);
+});
+await t('a silent axis does not hold up the STOP for the other one', async () => {
+  const { port, bus } = await connect({ silent: [AZM] });
+  bus.request(AZM, MC.GET_POSITION);
+  await sleep(20);
+  const t0 = performance.now();
+  is(await bus.stop([AZM, ALT]), [false, true]);
+  under(port.stopsTo(ALT)[0].t - t0, 500);
+  is(port.stopsTo(AZM).length, 5); // keeps trying the silent one
+});
+await t('a new STOP goes ahead of retries for a silent axis', async () => {
+  const { port, bus } = await connect({ silent: [AZM] });
+  const first = bus.stop([AZM]);
+  await sleep(400);
+  const t0 = performance.now();
+  is(await bus.stop([ALT]), [true]);
+  under(port.stopsTo(ALT)[0].t - t0, 400);
+  is(await first, [false]);
+});
+await t('waiting for a busy bus does not use up the reply time', async () => {
+  const { port, bus } = await connect({ replyMs: 250 });
+  port.busyUntil = performance.now() + 200;
+  is(!!(await bus.request(AZM, MC.GET_POSITION, [], { retries: 0 })), true);
+});
+await t('STOP without a connection reports failure', async () => {
+  is(await new AuxBus().stop([AZM, ALT]), [false, false]);
+});
+await t('closing the port ends a pending request and STOP', async () => {
+  const { bus } = await connect({ silent: [AZM] });
+  const read = outcome(bus.request(AZM, MC.GET_POSITION));
+  const stop = bus.stop([AZM]);
+  await sleep(50); await bus.close();
+  is(await stop, [false]); is(await read, 'Error');
+});
+
+out.innerHTML += `\n${pass} passed, ${fail} failed\n`;
+document.title = fail ? `FAIL ${fail}` : `PASS ${pass}`;
+window.__results = { pass, fail };
+</script>
+</body>
+</html>
