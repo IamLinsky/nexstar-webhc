@@ -1,12 +1,12 @@
 // AUX bus transport over Web Serial (FT232RL-style USB-UART + interface circuit).
 //
 // Bus handshake (see docs/aux-protocol.md):
-//   1. (optional) check BUSY is high (bus free) via CTS
-//   2. drive BUSY low (assert DTR or RTS; FT232 control outputs are active-low)
-//   3. send the frame on the shared DATA line
-//   4. our own bytes echo back on RX (TX and RX share one wire) — wait for the
-//      echo so we know the frame is fully on the wire, then release BUSY
-//   5. the motor controller claims BUSY and sends its reply
+// 1. (optional) check BUSY is high (bus free) via CTS
+// 2. drive BUSY low (assert DTR or RTS; FT232 control outputs are active-low)
+// 3. send the frame on the shared DATA line
+// 4. our own bytes echo back on RX (TX and RX share one wire) — wait for the
+// echo so we know the frame is fully on the wire, then release BUSY
+// 5. the motor controller claims BUSY and sends its reply
 //
 // Everything on the bus takes turns, except STOP: stop() goes ahead of all queued work, cuts
 // short the wait for a reply in progress, and cancels moves and go-tos that haven't been sent.
@@ -169,8 +169,12 @@ export class AuxBus extends EventTarget {
     });
   }
 
-  /** Sleep that ends early when a STOP arrives. */
-  pause(ms) {
+  /**
+   * Sleep that ends early when a STOP arrives, or at once if one is already waiting.
+   * `sendingStops` is for sendStops() itself, which pauses while it still has STOPs to retry.
+   */
+  pause(ms, sendingStops = false) {
+    if (this.stops.size && !sendingStops) return Promise.resolve();
     return new Promise((resolve) => {
       const done = () => {
         clearTimeout(timer);
@@ -222,7 +226,7 @@ export class AuxBus extends EventTarget {
     this.pumping = true;
     while (this.stops.size || this.jobs.length) {
       if (this.stops.size) {
-        await this.sendStops();
+        await this.trySendStops();
         continue;
       }
       const job = (this.job = this.jobs.shift());
@@ -251,7 +255,7 @@ export class AuxBus extends EventTarget {
     if (this.job && overtaken(this.job)) this.job.cancelled = true;
 
     const acks = dsts.map((dst) => new Promise((resolve) => {
-      const s = this.stops.get(dst) ?? { waiting: [] };
+      const s = this.stops.get(dst) ?? { waiting: [], retryAt: 0 };
       s.left = retries + 1;
       s.waiting.push(resolve);
       this.stops.set(dst, s);
@@ -261,10 +265,15 @@ export class AuxBus extends EventTarget {
     return Promise.all(acks);
   }
 
-  /** Send every pending STOP: one try per axis per round, the newest first. */
+  /**
+   * Send every pending STOP: one try per axis per round, the newest first. An axis that didn't
+   * answer sits out the rounds until its `retryAt`, so a new STOP for the other one needn't wait.
+   */
   async sendStops() {
     while (this.stops.size) {
-      for (const [dst, s] of [...this.stops].sort((a, b) => b[1].left - a[1].left)) {
+      const now = performance.now();
+      const due = [...this.stops].filter(([, s]) => s.retryAt <= now);
+      for (const [dst, s] of due.sort((a, b) => b[1].left - a[1].left)) {
         s.left--;
         let ack = null;
         try {
@@ -280,14 +289,37 @@ export class AuxBus extends EventTarget {
           this.stops.delete(dst);
           for (const resolve of s.waiting) resolve(!!ack);
         }
+        s.retryAt = performance.now() + 100; // HBG3: retry after >=100 ms
       }
-      if (this.stops.size) await this.pause(100); // HBG3: retry after >=100 ms
+      const retryAts = [...this.stops.values()].map((s) => s.retryAt);
+      // 0 is a STOP that came in during this round: send it now.
+      if (retryAts.length && !retryAts.includes(0)) {
+        await this.pause(Math.max(...retryAts) - performance.now(), true);
+      }
+    }
+  }
+
+  /** sendStops(), but an unexpected error can't lock up the queue: try once more, then fail the STOPs. */
+  async trySendStops() {
+    for (let left = 1; left >= 0; left--) {
+      try {
+        return await this.sendStops();
+      } catch (e) {
+        if (!left) {
+          const failed = [...this.stops.values()];
+          this.stops.clear(); // or the queue would try them again for ever
+          for (const s of failed) for (const resolve of s.waiting) resolve(false);
+        }
+        try {
+          this.log('error', `STOP failed${left ? ', trying once more' : ''}: ${e?.message ?? e}`);
+        } catch {}
+      }
     }
   }
 
   /** Called by a running job wherever a STOP may go first. */
   async letStopsPass(job) {
-    if (this.stops.size) await this.sendStops();
+    if (this.stops.size) await this.trySendStops();
     if (job.cancelled) throw new CancelledError();
   }
 
