@@ -108,7 +108,11 @@ h3 small { text-transform: none; letter-spacing: 0; color: var(--dim); font-weig
 .ep-picker button.on { background: var(--accent); color: #1a1200; }
 .visibility { font-size: 13px; padding: 8px 10px; border-radius: 8px; background: rgba(47,191,113,.1); }
 .visibility.bad { background: rgba(229,56,59,.12); }
-.actions { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 12px; }
+#panel-info.on { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.info-scroll { flex: 1; min-height: 0; padding: 14px; overflow-y: auto; }
+.actions { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
+#btnGoto { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 76px; padding: 6px 14px; font-size: 22px; }
+#goIcon { font-size: 44px; line-height: 1; }
 .big { padding: 14px; border-radius: 12px; font-size: 17px; font-weight: 700; }
 .go { background: var(--go); color: #03170c; }
 .go:disabled { background: #3a4152; color: var(--dim); cursor: not-allowed; }

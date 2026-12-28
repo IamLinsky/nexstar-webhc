@@ -78,6 +78,7 @@
 
     <!-- INFO -->
     <section id="panel-info" class="panel on">
+      <div class="info-scroll">
       <div class="obj-head">
         <div id="infoIcon" class="obj-icon">☁️</div>
         <div>
@@ -102,11 +103,14 @@
 
       <div class="visibility" id="infoVis"></div>
 
-      <div class="actions">
-        <button id="btnGoto" class="big go">Go to it! 🚀</button>
-      </div>
       <a class="more" href="#" onclick="return false">Read more on Wikipedia ↗</a>
       <details class="grownup"><summary>Grown-up details</summary><div id="infoExact"></div></details>
+      </div>
+      <!-- always on screen: only the part above scrolls -->
+      <div class="actions">
+        <div id="goWhy" class="visibility bad"></div>
+        <button id="btnGoto" class="big go"><span id="goIcon"></span> <span>Go to it! 🚀</span></button>
+      </div>
     </section>
 
     <!-- CONTROL -->

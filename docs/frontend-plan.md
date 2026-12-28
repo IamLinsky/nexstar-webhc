@@ -104,8 +104,9 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
   Picking from the list or tiles **flies the map** to the object and switches to Free.
 - **Right:** tabbed panels.
   - **Info:** kid fact, stats, a static **Best eyepiece** suggestion with a simulated view (and
-    "you have 21 mm in; change it in the 👁 menu"), visibility, **Go to it!**. Tracking starts by
-    itself after every go-to, so there is no separate tracking button.
+    "you have 21 mm in; change it in the 👁 menu"), visibility, **Go to it!** (pinned
+    to the bottom of the panel, so it never scrolls away). Tracking starts by itself after every
+    go-to, so there is no separate tracking button.
   - **Drive:** virtual joystick (speed grows with distance from centre), max-rate slider,
     optional arrow buttons, readout, and **📌 Track this spot**: starts tracking wherever the
     telescope points now (snapping to a catalog object if one is in the eyepiece view). It never

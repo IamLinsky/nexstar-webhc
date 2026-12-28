@@ -573,11 +573,15 @@ function renderInfo() {
   $('infoExact').innerHTML = `${exactPos(o)}<br>Magnitude ${o.mag}<br>${lv.name}: Bortle class ${lv.bortle}`;
   const vis = $('infoVis');
   const reachable = o.alt >= minAlt();
-  vis.className = `visibility ${reachable ? '' : 'bad'}`;
   const sg = seeing(o);
   vis.textContent = reachable
     ? `${sg.loss > 0.6 ? '⚠' : '✅'} Up now: ${visibilityText(o)}. ${sg.why ? sg.why + '.' : 'Good time to look!'}`
     : o.alt < 0 ? `🌍 Below the horizon right now. (Real app: "rises at ${o.stats.Rises}")` : '⬇ Too low — trees and houses are in the way. Wait for it to rise higher.';
+  // a reason not to go stays next to the button, where it can't scroll away
+  $('goWhy').textContent = reachable ? '' : vis.textContent;
+  $('goWhy').classList.toggle('hidden', reachable);
+  vis.classList.toggle('hidden', !reachable);
+  $('goIcon').textContent = o.icon;
   $('btnGoto').disabled = !reachable;
   renderEyepiece();
 }
