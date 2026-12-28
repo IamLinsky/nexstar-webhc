@@ -1050,7 +1050,7 @@ function openConnect() {
     </div>
     <ol class="checklist" style="font-size:15px;line-height:1.8">
       <li>Plug the cable into the telescope's hand-control socket and the computer. ✅ <span class="dim">adapter found (remembered from last time)</span></li>
-      <li>Turn on the telescope power. ✅ <span class="dim">both motors answered (v4.21)</span></li>
+      <li>Turn on the telescope power. ✅ <span class="dim">both motors answered (v5.21)</span></li>
     </ol>
     <p class="dim">First time only: the browser asks which device to use — pick <b>FT232R USB UART</b>. After that it reconnects automatically.</p>
     <div class="row gap"><button class="big go" style="padding:10px 16px" data-close>Connected ✓</button><button class="secondary">Choose a different adapter…</button></div>`);

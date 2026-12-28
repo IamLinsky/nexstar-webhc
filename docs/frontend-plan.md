@@ -135,7 +135,7 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
 ### 5.1 Connect
 1. First visit: "Plug in the cable → **Connect** → pick *FT232R USB UART*". The picker is
    filtered to FTDI.
-2. The app pings 0x10 and 0x11. "Motors answered ✓ (v4.21)" or plain-language troubleshooting:
+2. The app pings 0x10 and 0x11. "Motors answered ✓ (v5.21)" or plain-language troubleshooting:
    power on? cable in the HC socket? bench test link.
 3. Later visits connect automatically. If the cable is pulled, everything stops and a banner
    offers to reconnect.
