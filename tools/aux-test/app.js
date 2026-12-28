@@ -66,7 +66,7 @@ function addLog(kind, text, bytes) {
   const div = document.createElement('div');
   div.className = kind;
   const t = ((performance.now() - t0) / 1000).toFixed(3).padStart(9);
-  div.textContent = `${t} ${kind.toUpperCase().padEnd(5)} ${text}${bytes ? ` | ${hex(bytes)}` : ''}`;
+  div.textContent = `${t}  ${kind.toUpperCase().padEnd(5)} ${text}${bytes ? `   | ${hex(bytes)}` : ''}`;
   const atBottom = logEl.scrollTop + logEl.clientHeight >= logEl.scrollHeight - 4;
   logEl.appendChild(div);
   if (++logLines > 3000) { logEl.firstChild.remove(); logLines--; }
@@ -205,7 +205,7 @@ async function probe(addrs) {
     tr.innerHTML = `<td class="mono">0x${hex2(a)}</td><td>${devName(a)}</td><td class="mono">…</td>`;
     tbody.appendChild(tr);
     const r = await bus.request(a, MC.GET_VERSION, [], { retries: addrs.length > 2 ? 0 : undefined, timeoutMs: addrs.length > 2 ? 250 : undefined });
-    tr.lastChild.textContent = r ? `v${Array.from(r.data).join('.')} (${hex(r.raw)})` : 'no reply';
+    tr.lastChild.textContent = r ? `v${Array.from(r.data).join('.')}  (${hex(r.raw)})` : 'no reply';
     tr.lastChild.style.color = r ? 'var(--ok)' : 'var(--dim)';
   }
 }
