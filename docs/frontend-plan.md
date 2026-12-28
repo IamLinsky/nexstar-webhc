@@ -116,13 +116,14 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
     Edits are staged: **Save N changes** turns the bar into an inline list of changes
     (old → new) with **Confirm** / **Cancel**; **Undo** reverts edits. No modal, no PIN lock.
     Sun safety is not a setting; it's always on.
-- **Overlays:** go-to countdown with Cancel and STOP; alignment wizard; connection help.
+- **Overlays:** go-to countdown with Cancel and STOP; alignment wizard; connection help. The
+  toolbar's STOP stays above all of them, and acts the moment it is pressed.
 - **Toasts** sit at the bottom of the map area, above the compass (above the bottom sheet on
   phones), so they never cover the toolbar or its drop-down menus.
 - **Tablet portrait / phone:** the right panel becomes a bottom sheet, the left list becomes a
   slide-out drawer, and the toolbar's middle section scrolls. On a phone held sideways that is too wide
   for this layout, the list is still a drawer but the right panel stays at the side. **STOP is always
-  visible**, also while the drawer is open.
+  visible**, also while the drawer is open, and on a small phone the whole toolbar scrolls beside it.
 
 ## 5. Key flows
 

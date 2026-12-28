@@ -710,7 +710,6 @@ function startCountdown(o) {
 }
 function cancelCountdown(msg) { clearInterval(cdTimer); $('countdown').classList.add('hidden'); if (msg) toast(msg); }
 $('cdCancel').onclick = () => cancelCountdown('Go-to cancelled.');
-$('cdStop').onclick = () => estop();
 // End the go-to in progress. Each slew animates on its own, so clearing state.slewing isn't enough.
 function cancelSlew() {
   if (state.slewing) state.slewing.cancel = true;
@@ -772,7 +771,14 @@ function estop() {
   setTracking(null);
   toast('🛑 Stopped. Telescope motors are off.');
 }
-$('btnEstop').onclick = estop;
+// STOP acts when it is pressed, not on release: with another finger down, Chrome sends no click at all.
+for (const b of [$('btnEstop'), $('cdStop')]) {
+  b.addEventListener('pointerdown', estop);
+  b.addEventListener('click', (e) => { if (e.detail === 0) estop(); }); // Enter key; a press has already stopped
+  b.addEventListener('keydown', (e) => { if (e.repeat) e.preventDefault(); }); // holding Enter is one press
+  // no click after a touch: the countdown's STOP is gone by then, and the click would hit what was under it
+  b.addEventListener('touchend', (e) => e.preventDefault());
+}
 // Space types a space only in a text box. On a slider, menu, tick box or number it means STOP.
 const isTextBox = (el) => el.matches('input[type="search"], input[type="text"]');
 document.addEventListener('keydown', (e) => {
@@ -798,6 +804,9 @@ const releaseStick = (() => {
   const release = () => { active = null; vec2 = [0, 0]; setKnob(0, 0); cancelAnimationFrame(raf); $('roMotors').textContent = 'idle'; };
   const end = (e) => { if (e.pointerId === active) release(); };
   joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+  const lostSight = () => { if (active !== null) release(); };
+  window.addEventListener('blur', lostSight);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) lostSight(); });
   function move(e) {
     const b = joy.getBoundingClientRect();
     let x = e.clientX - (b.left + b.width / 2), y = e.clientY - (b.top + b.height / 2);
