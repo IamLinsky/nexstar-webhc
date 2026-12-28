@@ -113,6 +113,14 @@ With the RJ12 side **disconnected**:
 
 Both should pass before you connect the mount.
 
+> ⚠ **The echo test still passes with TX and RX swapped.** TX then reaches RX through the
+> diode branch. But FT232 TX drives DATA high through the 1 kΩ resistor, so the mount can't
+> pull the line low to reply: you see clean echoes and "no reply" from every address.
+> Check that the diode goes to **TX** and the 1 kΩ to **RX**. This happened on the first bring-up.
+
+**Hold DATA low (break)** and **Hold BUSY low** keep a line low so you can measure it with a
+meter. With the mount connected and on, the held line should read well under 1 V against GND.
+
 ## Connecting to the mount
 
 1. Mount **off**. Unplug the hand controller (it's missing anyway).
@@ -120,6 +128,16 @@ Both should pass before you connect the mount.
 3. Plug in USB, open the page, connect.
 4. Power the mount on and watch the log. Possible power-on chatter from the MCs is logged as RX.
 5. Run **Probe AZM + ALT**. If you get version replies, you're talking to the motor controllers.
+
+## Mount power
+
+- Celestron's GT-family manuals give **12 V DC, 750 mA, tip positive**, or 8 × AA alkaline.
+  Plug: **5.5 × 2.1 mm, centre positive** (a 2.5 mm pin fits loosely and drops out).
+- A **regulated** 12 V supply rated **1.5 A or more** is plenty (twice the rating). Avoid
+  unregulated wall warts: they can sit at 15 V or more with no load.
+- Celestron's current adapter is the 18778 (2 A). The older 18772/18773 were 1.5 A.
+  Sources: the 80GTL manual (manualsdir.com) and nexstarsite.com "Power Sources". No measured
+  current for the 102GT itself has been found yet.
 
 ## Notes
 

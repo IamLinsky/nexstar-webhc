@@ -133,8 +133,9 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
 
 ## Status and next steps
 
-- **Phase 1** (wiring docs + test bench) is done. **Not yet tested on hardware:** the owner is
-  building the cable. Next: run the bring-up checklist and record answers in
+- **Phase 1** (wiring docs + test bench) is done. **Hardware bring-up started 2026-12-28:** the
+  cable works, and both MCs answer GET_VERSION with v5.21 (after fixing swapped TX/RX).
+  Next: positions, manual moves and GoTo per the bring-up checklist; record answers in
   `docs/aux-protocol.md`.
 - **Phase 2** (plan + mockup) is done and agreed in several review rounds.
 - **Phase 3** (next) is the real app, per `docs/frontend-plan.md` §8–9.

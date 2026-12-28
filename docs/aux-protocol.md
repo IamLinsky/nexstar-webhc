@@ -83,7 +83,7 @@ Position = **24-bit unsigned fraction of a revolution**, MSB first: `0x000000` =
 | 0x06 | SET_POS_GUIDERATE | rate (2 or 3 bytes; units TBD, used for tracking) | ack | libnexstar (2-byte, ¼ arcsec/s) / reported (3-byte) |
 | 0x07 | SET_NEG_GUIDERATE | as above | ack | as above |
 | 0x10 / 0x11 | SET_POS / NEG_BACKLASH | 1 byte 0–99 | ack | libnexstar |
-| 0x13 | SLEW_DONE | – | 1 byte: 0xFF done, 0x00 moving | reported |
+| 0x13 | SLEW_DONE | – | 1 byte: 0xFF done, 0x00 moving | **confirmed on 102GT** (2026-12-28) |
 | 0x17 | GOTO_SLOW | 3-byte position | ack | confirmed |
 | 0x24 | MOVE_POS | 1 byte rate 0–9 (0 = stop) | ack | confirmed |
 | 0x25 | MOVE_NEG | 1 byte rate 0–9 (0 = stop) | ack | confirmed |
@@ -95,11 +95,26 @@ Wayne's measurements on a GT: fast GOTO ≈ 2.8°/s, ending a few hundredths of 
 slow GOTO is about 5× slower and lands exactly. The HC moves at rate 9 on button press and sends
 rate 0 on release. **A MOVE runs until it gets a stop.**
 
+On our 102GT (2026-12-28, MC v5.21), on AZM:
+- A **slow** GOTO of +10° ended at **10.007°** (0.007° past), and SLEW_DONE reported done after
+  **20.5 s** (≈ 0.5°/s).
+- A **fast** GOTO of 40° took **15 s** (≈ 2.7°/s).
+
+That's the same ≈ 5:1 ratio and fast speed as Wayne's figures.
+
 ## Open questions to settle on the 102GT
 
 1. Does the 102GT HC port follow this pinout? (Measure. Hutchinson's AS-GT design suggests yes.)
+   **Yes (2026-12-28):** +12 V on pin 3 against GND on pin 5, about 5 V on DATA and BUSY, and the
+   MCs answer through pins 2/4 (DATA) and 6 (BUSY).
 2. Do the MCs answer GET_VERSION? What versions are they?
+   **Yes (2026-12-28): AZM 0x10 and ALT 0x11 both report v5.21.**
 3. Which physical direction is MOVE_POS on each axis? Is ALT position 0 at power-on, or arbitrary?
+   **Partly answered (2026-12-28):** MOVE_POS on ALT raises the tube. MOVE_POS on AZM turns the
+   mount clockwise seen from above (east→south→west, the same sense as azimuth). At power-on
+   ALT reads 0.000° and AZM 359.999° (0 minus a count or so), so both start at about 0, wherever
+   the mount happens to point. Low rates work: they're too slow to see by eye (rates 1–5 are about
+   2–32× sidereal, and the gears have slop), but position polling shows them moving.
 4. Which source address does the MC accept? 0x20 is expected to work; try 0x04 / 0x0D if not.
 5. Is 8N1 tolerated as well as 8N2? (Affects framing errors only.)
 6. Tracking: which guide-rate command and units does this MC firmware accept? (Phase 2.)

@@ -90,6 +90,7 @@ function guard(fn) {
 
 // ---------------------------------------------------------------- connection
 let sigTimer = null;
+const holds = { data: false, busy: false }; // static line holds (section 2)
 function setConnected(on) {
   $('btnConnect').disabled = on || !('serial' in navigator);
   $('btnDisconnect').disabled = !on;
@@ -97,6 +98,7 @@ function setConnected(on) {
   $('connState').className = `pill ${on ? 'on' : 'off'}`;
   clearInterval(sigTimer);
   if (on) sigTimer = setInterval(updateSignals, 250);
+  if (!on && $('btnHoldData')) { holds.data = holds.busy = false; showHolds(); }
 }
 
 $('btnConnect').onclick = async () => {
@@ -155,7 +157,7 @@ $('btnLoopback').onclick = guard(async () => {
   benchResult(
     r.echoed,
     r.echoed
-      ? `PASS: frame echoed back intact (${hex(frame)}).\nTX → diode/buffer → DATA → RX path works.`
+      ? `PASS: frame echoed back intact (${hex(frame)}).\nTX → diode/buffer → DATA → RX path works.\nNote: this also passes with TX and RX swapped. If the mount never replies, check that the diode goes to TX and the 1 kΩ to RX.`
       : 'FAIL: no echo. Check TX diode orientation (band toward FT232 TX), RX wiring, 5V jumper, and that BUSY setting matches your wiring (buffer version needs BUSY output to enable TX).',
   );
 });
@@ -167,6 +169,28 @@ $('btnBusyLoop').onclick = guard(async () => {
     `BUSY asserted → CTS reads ${r.whenAsserted ? 'LOW' : 'HIGH'} (want LOW)\nBUSY released → CTS reads ${r.whenReleased ? 'LOW' : 'HIGH'} (want HIGH)\n` +
       (r.ok ? 'PASS' : 'FAIL: check DTR/RTS diode or buffer and CTS wiring. Without the mount connected, BUSY relies on the FT232 CTS internal pull-up.'),
   );
+});
+
+// Static line holds, for measuring the logic-low level with a meter. Break holds TX low,
+// so through the TX diode it pulls DATA low; BUSY uses the configured DTR/RTS output.
+function showHolds() {
+  $('btnHoldData').textContent = holds.data ? 'Release DATA' : 'Hold DATA low (break)';
+  $('btnHoldBusy').textContent = holds.busy ? 'Release BUSY' : 'Hold BUSY low';
+  $('btnHoldData').classList.toggle('warn', holds.data);
+  $('btnHoldBusy').classList.toggle('warn', holds.busy);
+}
+$('btnHoldData').onclick = guard(async () => {
+  holds.data = !holds.data;
+  await bus.port.setSignals({ break: holds.data });
+  addLog('info', holds.data ? 'DATA held low (break on): measure DATA vs GND' : 'DATA released');
+  showHolds();
+});
+$('btnHoldBusy').onclick = guard(async () => {
+  if (bus.opts.busyOut === 'none') throw new Error('BUSY output is set to "none"');
+  holds.busy = !holds.busy;
+  await bus.setBusy(holds.busy);
+  addLog('info', holds.busy ? 'BUSY held low: measure BUSY vs GND' : 'BUSY released');
+  showHolds();
 });
 
 // ---------------------------------------------------------------- probe
