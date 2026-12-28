@@ -139,6 +139,11 @@ legend { color: var(--accent); font-size: 13px; padding: 0 4px; }
 .speedhints { display: flex; justify-content: space-between; font-size: 12px; margin-top: -4px; }
 .readout { margin-top: 12px; font-size: 14px; display: grid; gap: 4px; }
 
+/* exact numbers for the adult, closed by default */
+.grownup { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+.grownup summary { padding: 12px 10px; min-height: 44px; color: var(--dim); cursor: pointer; touch-action: manipulation; }
+.grownup > div { padding: 0 10px 10px; line-height: 1.6; }
+
 /* map controls */
 #mapctl { position: fixed; right: calc(var(--right-w) + 18px); bottom: 14px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; padding: 4px; gap: 2px; z-index: 4; }
 #mapctl button { width: 44px; height: 44px; font-size: 20px; border-radius: 10px; }

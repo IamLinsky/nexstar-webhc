@@ -105,6 +105,7 @@
         <button id="btnGoto" class="big go">Go to it! 🚀</button>
       </div>
       <a class="more" href="#" onclick="return false">Read more on Wikipedia ↗</a>
+      <details class="grownup"><summary>Grown-up details</summary><div id="infoExact"></div></details>
     </section>
 
     <!-- CONTROL -->
@@ -131,9 +132,10 @@
         <button id="btnTrackSpot" class="secondary">📌 Track this spot</button>
       </div>
       <div class="readout">
-        <div><span class="dim">Pointing</span> <b id="roAltAz">Alt 32.4° · Az 151.0°</b></div>
+        <div><span class="dim">Pointing</span> <b id="roPointing">35° up · SE</b></div>
         <div><span class="dim">Motors</span> <b id="roMotors">idle</b></div>
       </div>
+      <details class="grownup"><summary>Grown-up details</summary><div id="roExact"></div></details>
     </section>
 
     <!-- SETUP -->
@@ -162,7 +164,7 @@
         <label class="row"><input type="checkbox" checked data-setting="Constellation lines" /> Constellation lines</label>
         <label class="row"><input type="checkbox" checked data-setting="Names" /> Names</label>
         <label class="stack">How dark is your sky?
-          <select data-setting="Sky darkness" id="setSky"><option value="auto">Automatic from location (city, Bortle 7)</option><option value="city">City</option><option value="suburb">Suburbs</option><option value="country">Countryside</option><option value="dark">Very dark (no lights for miles)</option></select>
+          <select data-setting="Sky darkness" id="setSky"><option value="auto">Automatic from location (city)</option><option value="city">City</option><option value="suburb">Suburbs</option><option value="country">Countryside</option><option value="dark">Very dark (no lights for miles)</option></select>
         </label>
       </fieldset>
       <fieldset>

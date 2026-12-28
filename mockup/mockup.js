@@ -22,6 +22,10 @@ function radecToAltAz(raH, decD) {
   const x = Math.sin(dec) * Math.cos(lat) - Math.cos(dec) * Math.sin(lat) * Math.cos(ha);
   return { alt: alt * R2D, az: ((Math.atan2(y, x) * R2D) + 360) % 360 };
 }
+// Where something is, for the child ("35° up · SE") and for the "Grown-up details" expanders.
+const compassDir = (az) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(az / 45) % 8];
+const plainPos = (p) => `${Math.round(p.alt)}° up · ${compassDir(p.az)}`;
+const exactPos = (p) => `Altitude ${p.alt.toFixed(1)}° · Azimuth ${p.az.toFixed(1)}°`;
 
 // ---------------------------------------------------------------- mock data
 // Bright stars [name, RA h, Dec °, mag]
@@ -398,9 +402,9 @@ function draw() {
     ctx.fillText(label, Math.max(V.lx + 4, Math.min(V.rx - lw - 4, ex - lw / 2 - c * (lw / 2 + 18))), ey - s * 24 + 4);
   }
   $('fovRead').textContent = `${state.fov < 10 ? state.fov.toFixed(1) : Math.round(state.fov)}°`;
-  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-  $('compassTxt').textContent = `Looking ${dirs[Math.round(state.az / 45) % 8]} · ${Math.round(state.alt)}° up`;
-  $('roAltAz').textContent = `Alt ${state.scope.alt.toFixed(1)}° · Az ${state.scope.az.toFixed(1)}°`;
+  $('compassTxt').textContent = `Looking ${compassDir(state.az)} · ${Math.round(state.alt)}° up`;
+  $('roPointing').textContent = plainPos(state.scope);
+  $('roExact').textContent = exactPos(state.scope);
 }
 
 // ---------------------------------------------------------------- map interaction
@@ -475,7 +479,10 @@ function pick(x, y) {
     if (d < bd) { bd = d; best = o; }
   }
   if (best) select(best);
-  else { const c = unproject(x, y); toast(`Empty sky at Alt ${c.alt.toFixed(1)}° Az ${c.az.toFixed(1)}° (real app: nearest catalog object)`); }
+  else {
+    const c = unproject(x, y);
+    toast(c.alt < 0 ? 'That\'s the ground! Tap higher up, in the sky.' : `Empty sky here: ${plainPos(c)} (real app: nearest catalog object)`);
+  }
 }
 
 // ---------------------------------------------------------------- follow modes
@@ -501,11 +508,14 @@ const minAlt = () => Number(savedSettings['Lowest height']);
 function visibilityText(o) {
   if (o.alt < 0) return 'Below the horizon';
   if (o.alt < minAlt()) return 'Too low right now';
-  return `${Math.round(o.alt)}° up · ${['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(o.az / 45) % 8]}`;
+  return plainPos(o);
 }
+// Magnitude in plain words, for objects without a hand-written Brightness. Lower is brighter:
+// below 2.5 it shows even in a city sky, below 4.5 in a suburban sky, below 7 in binoculars.
+const brightnessWord = (mag) => (mag < 2.5 ? 'very easy' : mag < 4.5 ? 'easy' : mag < 7 ? 'medium' : 'hard');
 function renderLeft() {
   const lv = skyLevel(), moon = OBJECTS.find((x) => x.id === 'moon');
-  $('skyCond').innerHTML = `${lv.icon} <b>${lv.name}</b> <span class="dim">(Bortle ${lv.bortle}${skySetting === 'auto' ? ', from location' : ''})</span> · 🌖 Moon ${Math.round(MOON.illum * 100)}% ${moon.alt > 0 ? '<span class="dim">and up</span>' : '<span class="dim">set</span>'}`;
+  $('skyCond').innerHTML = `${lv.icon} <b>${lv.name}</b> ${skySetting === 'auto' ? '<span class="dim">(from location)</span> ' : ''}· 🌖 Moon ${Math.round(MOON.illum * 100)}% ${moon.alt > 0 ? '<span class="dim">and up</span>' : '<span class="dim">set</span>'}`;
   const tiles = OBJECTS.filter((o) => o.alt > 20 && o.alt >= minAlt()).map((o) => ({ o, ...seeing(o) }))
     .filter((t) => t.score >= 3.5).sort((a, b) => b.score - a.score).slice(0, 8);
   $('highlights').innerHTML = tiles.map(({ o, why }) =>
@@ -557,8 +567,10 @@ function renderInfo() {
   $('infoName').textContent = o.name;
   $('infoType').textContent = [LABEL[o.type], o.cat, o.con && `in ${o.con}`].filter(Boolean).join(' · ');
   $('infoFact').textContent = o.fact;
-  const stats = { ...o.stats, 'Height in sky': o.alt < 0 ? 'below horizon' : `${o.alt.toFixed(0)}°`, Brightness: o.stats.Brightness || `mag ${o.mag}` };
+  const stats = { ...o.stats, 'Height in sky': o.alt < 0 ? 'below horizon' : `${o.alt.toFixed(0)}°`, Brightness: o.stats.Brightness || brightnessWord(o.mag) };
   $('infoStats').innerHTML = Object.entries(stats).map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  const lv = skyLevel();
+  $('infoExact').innerHTML = `${exactPos(o)}<br>Magnitude ${o.mag}<br>${lv.name}: Bortle class ${lv.bortle}`;
   const vis = $('infoVis');
   const reachable = o.alt >= minAlt();
   vis.className = `visibility ${reachable ? '' : 'bad'}`;
@@ -796,7 +808,8 @@ const releaseStick = (() => {
     raf = requestAnimationFrame(loop);
     const max = Number($('maxRate').value);
     const mag = Math.hypot(...vec2), rate = Math.round(mag * max);
-    $('roMotors').textContent = rate ? `rate ${rate} → AZM ${vec2[0] > 0.15 ? '+' : vec2[0] < -0.15 ? '−' : '0'} ALT ${vec2[1] > 0.15 ? '+' : vec2[1] < -0.15 ? '−' : '0'}` : 'idle';
+    const ways = [vec2[1] > 0.15 ? 'up' : vec2[1] < -0.15 ? 'down' : '', vec2[0] > 0.15 ? 'right' : vec2[0] < -0.15 ? 'left' : ''];
+    $('roMotors').textContent = rate ? `moving ${ways.filter(Boolean).join(' and ')} (speed ${rate})` : 'idle';
     const degPerFrame = [0, 0.0005, 0.001, 0.003, 0.01, 0.03, 0.08, 0.15, 0.3, 0.5][rate] * 4;
     state.scope.az = (state.scope.az + vec2[0] * degPerFrame + 360) % 360;
     // can't go below the lowest height; if it's already lower, it can only go up
@@ -885,7 +898,7 @@ function openConnect() {
     </div>
     <ol class="checklist" style="font-size:15px;line-height:1.8">
       <li>Plug the cable into the telescope's hand-control socket and the computer. ✅ <span class="dim">adapter found (remembered from last time)</span></li>
-      <li>Turn on the telescope power. ✅ <span class="dim">motors answered: AZM v4.21, ALT v4.21</span></li>
+      <li>Turn on the telescope power. ✅ <span class="dim">both motors answered (v4.21)</span></li>
     </ol>
     <p class="dim">First time only: the browser asks which device to use — pick <b>FT232R USB UART</b>. After that it reconnects automatically.</p>
     <div class="row gap"><button class="big go" style="padding:10px 16px" data-close>Connected ✓</button><button class="secondary">Choose a different adapter…</button></div>`);
