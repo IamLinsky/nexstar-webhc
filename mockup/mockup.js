@@ -7,7 +7,7 @@ const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 
 // ---------------------------------------------------------------- mock site/time
 const SITE = { lat: 40.0, lon: -75.2 }; // Philadelphia-ish
-const WHEN = Date.UTC(2026, 11, 27, 2, 0, 0); // 26 Dec 2026 21:00 EST
+const WHEN = Date.UTC(2026, 11, 27, 3, 0, 0); // 26 Dec 2026 22:00 EST
 
 function lstDeg(ms, lon) {
   const d = ms / 86400000 + 2440587.5 - 2451545.0;
@@ -60,7 +60,7 @@ const LINES = [
 ];
 // Catalog shown in list/tiles. size in arcmin.
 const OBJECTS = [
-  { id: 'moon', name: 'The Moon', type: 'moon', icon: '🌖', ra: 9.4, dec: 15, mag: -11.8, size: 31, wow: 10,
+  { id: 'moon', name: 'The Moon', type: 'moon', icon: '🌖', ra: 9.45, dec: 15, mag: -11.7, size: 31, wow: 10,
     fact: 'The Moon is about 384,000 km away. Look for craters along the line between light and dark — that\'s where shadows are longest!',
     stats: { Distance: '384,400 km', Size: '3,474 km across', Phase: 'Waning gibbous (87%)' } },
   { id: 'jupiter', name: 'Jupiter', type: 'planet', icon: '🟠', ra: 9.95, dec: 13.5, mag: -2.4, size: 0.75, wow: 9,
@@ -72,7 +72,7 @@ const OBJECTS = [
   { id: 'uranus', name: 'Uranus', type: 'planet', icon: '🔵', ra: 4.03, dec: 20.5, mag: 5.6, size: 0.06, wow: 4,
     fact: 'Uranus rolls around the Sun on its side. In the telescope it looks like a tiny blue-green dot.',
     stats: { Distance: '2.8 billion km', Size: '4× Earth', Year: '84 Earth years' } },
-  { id: 'venus', name: 'Venus', type: 'planet', icon: '⚪', ra: 15.14, dec: -14.2, mag: -4.6, size: 0.4, wow: 7,
+  { id: 'venus', name: 'Venus', type: 'planet', icon: '⚪', ra: 15.15, dec: -14.2, mag: -4.6, size: 0.4, wow: 7,
     fact: 'Venus is the hottest planet — hotter than an oven. It shows phases like the Moon.',
     stats: { Distance: '92 million km', Size: 'about Earth', Rises: '3:33 AM' } },
   { id: 'm42', lp: 0.35, name: 'Orion Nebula', type: 'nebula', icon: '☁️', ra: 5.588, dec: -5.39, mag: 4.0, size: 65, cat: 'M42', con: 'Orion', wow: 9,
@@ -107,7 +107,7 @@ const OBJECTS = [
   { id: 'polaris', name: 'Polaris', type: 'star', icon: '🧭', ra: 2.53, dec: 89.264, mag: 1.98, size: 0, wow: 5,
     fact: 'The North Star. It barely moves all night because Earth\'s axis points right at it.', stats: { Distance: '430 light years' } },
   { id: 'vega', name: 'Vega', type: 'star', icon: '💎', ra: 18.616, dec: 38.78, mag: 0.03, size: 0, wow: 3,
-    fact: 'In 12,000 years Vega will be the North Star!', stats: { Distance: '25 light years' } },
+    fact: 'In 12,000 years Vega will be the North Star!', stats: { Distance: '25 light years', Rises: '3:20 AM' } },
   { id: 'mizar', name: 'Mizar & Alcor', type: 'star', icon: '👀', ra: 13.399, dec: 54.93, mag: 2.2, size: 12, wow: 4,
     fact: 'A famous double star in the Big Dipper\'s handle — an old eyesight test.', stats: { Distance: '83 light years' } },
 ];
@@ -577,7 +577,7 @@ function renderInfo() {
   const sg = seeing(o);
   vis.textContent = reachable
     ? `${sg.loss > 0.6 ? '⚠' : '✅'} Up now: ${visibilityText(o)}. ${sg.why ? sg.why + '.' : 'Good time to look!'}`
-    : o.alt < 0 ? '🌍 Below the horizon right now. (Real app: "rises at 3:33 AM")' : '⬇ Too low — trees and houses are in the way. Wait for it to rise higher.';
+    : o.alt < 0 ? `🌍 Below the horizon right now. (Real app: "rises at ${o.stats.Rises}")` : '⬇ Too low — trees and houses are in the way. Wait for it to rise higher.';
   $('btnGoto').disabled = !reachable;
   renderEyepiece();
 }
@@ -844,7 +844,7 @@ const ALIGN_STEPS = [
     <div class="dim small" style="margin:6px 2px">…or somewhere new:</div>
     <div class="choice"><button>📡 Use this device's location</button><button>🔢 Type a ZIP code</button><button>🗺️ Pick on a map</button></div>
     <div class="mapbox">[ map / ZIP entry appears here when "somewhere new" is picked ]</div>
-    <p>🕘 Time from this device: <b>Sat 26 Dec 2026, 9:00 PM EST</b> ✓</p>` },
+    <p>🕙 Time from this device: <b>Sat 26 Dec 2026, 10:00 PM EST</b> ✓</p>` },
   { t: 'Set up', html: () => `
     <h2>Set up the telescope 🔭</h2>
     <div class="illus">🧭 ➡ 🔭</div>
@@ -858,15 +858,15 @@ const ALIGN_STEPS = [
     <p class="dim">Grown-up tip: Polaris (the North Star) is straight north. The phone compass helps, but stay away from metal.</p>` },
   { t: 'Star 1', html: () => `
     <h2>First alignment star ⭐</h2>
-    <p>We picked a bright one that is easy to find: <b>Capella</b> (high in the north-east, very bright, yellow).</p>
-    <div class="choice"><button class="on">Capella<br><small class="dim">bright · NE · 68° up</small></button><button>Saturn<br><small class="dim">bright · SW · 36° up</small></button><button>Rigel<br><small class="dim">bright · SE · 35° up</small></button></div>
+    <p>We picked a bright one that is easy to find: <b>Sirius</b> (in the south-east, the brightest star in the night sky, white).</p>
+    <div class="choice"><button class="on">Sirius<br><small class="dim">brightest · SE · 24° up</small></button><button>Saturn<br><small class="dim">bright · W · 25° up</small></button><button>Aldebaran<br><small class="dim">bright · S · 66° up</small></button></div>
     <ol><li>Press <b>Go there</b>. The telescope moves close to the star.</li>
     <li>Look through the <b>red dot finder</b>. Use the joystick to put the star on the red dot.</li>
     <li>Look in the <b>eyepiece (21 mm)</b> and nudge it to the middle.</li></ol>
     <div class="row gap"><button class="big go" style="padding:10px 16px">Go there 🚀</button><button class="secondary">🕹️ Show joystick</button><button class="big secondary" style="padding:10px 16px">✅ It's in the middle!</button></div>` },
   { t: 'Star 2', html: () => `
     <h2>Second star (makes it more accurate) ✨</h2>
-    <p>Now let's do one more, far away from the first: <b>Saturn</b> in the south-west.</p>
+    <p>Now let's do one more, far away from the first: <b>Saturn</b> in the west.</p>
     <p class="dim">You can skip this — one star is enough for the Moon and planets.</p>
     <div class="row gap"><button class="big go" style="padding:10px 16px">Go there 🚀</button><button class="big secondary" style="padding:10px 16px">✅ It's in the middle!</button><button class="secondary">Skip</button></div>` },
   { t: 'Done', html: () => `

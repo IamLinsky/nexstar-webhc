@@ -76,7 +76,7 @@ pins with a meter first, put the module jumper on 5V, and **never connect +12 V*
 ## UI mockup (`mockup/`)
 
 A static, clickable prototype for judging layout, flows and wording. It is **not** the real app.
-The time is fixed (26 Dec 2026, 9 PM EST), the site is fixed (≈ Philadelphia, 40.0°N 75.2°W),
+The time is fixed (26 Dec 2026, 10 PM EST), the site is fixed (≈ Philadelphia, 40.0°N 75.2°W),
 the bright stars and objects are hand-entered, and the mount is simulated. Its features:
 
 - **Sky map** (canvas, stereographic projection, horizon kept level): pan, pinch and wheel zoom;
