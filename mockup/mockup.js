@@ -248,12 +248,12 @@ function updateBasis() {
   r = norm(r);
   const u = cross(r, f);
   // centre the projection in the area not covered by the side panels / toolbar
-  const lp = $('left'), rp = $('right'), tb = $('toolbar');
+  const lp = $('left'), rp = $('right'), tb = $('toolbar'), ac = $('alignCard');
   const side = (el) => el.offsetWidth > 0 && el.offsetWidth < W * 0.6; // docked at a side (not hidden, not bottom sheet)
   const drawer = $('btnFind').offsetWidth > 0; // the list opens over the map, so the map doesn't make room for it
-  const lx = side(lp) && !drawer ? lp.getBoundingClientRect().right : 0;
+  const lx = side(ac) ? ac.getBoundingClientRect().right : side(lp) && !drawer ? lp.getBoundingClientRect().right : 0;
   const rx = side(rp) ? rp.getBoundingClientRect().left : W;
-  const ty = tb.getBoundingClientRect().bottom;
+  const ty = (ac.offsetWidth && !side(ac) ? ac : tb).getBoundingClientRect().bottom;
   const by = side(rp) || rp.offsetWidth === 0 ? H : rp.getBoundingClientRect().top;
   CX = (lx + rx) / 2; CY = (ty + by) / 2;
   updateBasis.view = { lx, rx, ty, by };
@@ -778,7 +778,8 @@ document.querySelectorAll('[data-panel]').forEach((b) => b.onclick = () => showP
 
 // ---------------------------------------------------------------- goto + countdown + e-stop
 let cdTimer = null;
-const goToSelected = () => { if (state.follow === 'free' && offTarget()) setFollow('scope'); startCountdown(state.sel); };
+const goTo = (o) => { if (state.follow === 'free' && offTarget()) setFollow('scope'); startCountdown(o); };
+const goToSelected = () => goTo(state.sel);
 $('btnGoto').onclick = () => {
   if (tooFaint(state.sel)) toast(`${state.sel.name} is too faint to see tonight. Let's pick something else!`);
   else goToSelected();
@@ -852,7 +853,7 @@ function slewTo(o) {
     if (k < 1) requestAnimationFrame(step);
     else {
       state.slewing = null; setTracking(o); draw();
-      toast(`Arrived at ${o.name}! Look in the eyepiece 👀`);
+      toast(alignOpen() && o === align.target ? `Nearly there! Look for ${inText(o)} through the red-dot finder.` : `Arrived at ${o.name}! Look in the eyepiece 👀`);
     }
   })(t0);
 }
@@ -863,6 +864,7 @@ function setTracking(o) {
   $('trackVerb').textContent = o ? 'Tracking' : state.slewing ? 'Moving' : 'Telescope';
   $('trackName').textContent = o ? o.name : state.slewing ? '…' : 'stopped';
   $('roMotors').textContent = o ? `tracking ${o.name}` : 'idle';
+  if (alignOpen()) alignMoved(o);
 }
 $('trackChip').onclick = (e) => {
   e.stopPropagation();
@@ -886,6 +888,7 @@ $('trackMenu').addEventListener('click', (e) => {
 // used or closed, or the telescope gets something new to do.
 let resume = null; // { o, goto }
 function offerResume(r) {
+  if (alignOpen()) r = null; // the wizard's card has its own "Go there again"
   resume = r;
   $('resume').classList.toggle('hidden', !r);
   if (!r) return;
@@ -995,31 +998,88 @@ const ALIGN_SPOTS = [
   ...Object.values(STAR_POS).filter((s) => !OBJECTS.some((o) => o.name === s.n)).map((s) => ({ ...s, name: s.n, type: 'star', icon: '⭐' })),
 ].filter((o) => o.mag < 1.5).sort((a, b) => (b.type === 'moon') - (a.type === 'moon') || (a.type === 'star') - (b.type === 'star') || a.mag - b.mag);
 const azApart = (a, b) => Math.abs(((a.az - b.az + 540) % 360) - 180);
-let align = { target: null, first: null }; // what the wizard aims at now, and the first target once that is done
-// Up to three choices, well apart from each other; the second target must be far round the sky from the first.
+// What the wizard aims at now, the first and second target once they are done, the ones that couldn't be used, and how far the
+// telescope is with this one: 'idle' | 'moving' | 'stopped' (before it got there) | 'there'.
+const newAlign = () => ({ step: 0, target: null, first: null, second: null, skipped: [], at: 'idle' });
+let align = newAlign();
+// Up to three choices, well apart from each other and from the ones that couldn't be used (a tree hides what is
+// next to it too); the second target must be far round the sky from the first.
 function alignChoices() {
   const picked = [];
   for (const o of ALIGN_SPOTS) {
     if (o.alt < minAlt() || (o.type === 'star' && (o.alt < 20 || o.alt > 70))) continue;
     if (align.first && azApart(o, align.first) <= 60) continue;
-    if (picked.length < 3 && picked.every((x) => angSep(o, x) >= 30)) picked.push(o);
+    if (picked.length < 3 && [...picked, ...align.skipped].every((x) => angSep(o, x) >= 30)) picked.push(o);
   }
   return picked;
 }
 const inText = (o) => o.name.replace(/^The /, 'the ');
 const dirWord = (o) => ({ N: 'north', NE: 'north-east', E: 'east', SE: 'south-east', S: 'south', SW: 'south-west', W: 'west', NW: 'north-west' })[compassDir(o.az)];
 const howToSpot = (o) => (o.type === 'moon' ? 'You can\'t mistake it.' : o.type === 'planet' ? 'It looks like a bright star that doesn\'t twinkle.' : 'It is one of the brightest stars, and it twinkles.');
-function alignTargetHtml() {
-  const list = alignChoices();
-  if (!list.includes(align.target)) align.target = list[0] ?? null;
-  const t = align.target;
-  if (!t) return '<p>Nothing else bright is high enough right now.</p>';
-  return `<p><b>${t.icon} ${t.name}</b> is in the ${dirWord(t)}. ${howToSpot(t)}${align.first ? '' : ' This is also your child\'s first look!'}</p>
-    <div class="choice">${list.map((o) => `<button data-target="${o.name}" class="${o === t ? 'on' : ''}">${o.icon} ${o.name}<br><small class="dim">${dirWord(o)} · ${Math.round(o.alt)}° up</small></button>`).join('')}</div>
-    <ol><li>Press <b>Go there</b>. The telescope turns <b>roughly</b> that way. It can stop well to one side, because it doesn't know the sky yet.</li>
-    <li>Look through the <b>red-dot finder</b>. Use the joystick to put the red dot on ${inText(t)}.</li>
-    <li>Look in the <b>eyepiece (21 mm)</b> and nudge it to the middle.</li></ol>`;
+const alignOpen = () => !$('alignCard').classList.contains('hidden');
+function closeAlignCard() { $('alignCard').classList.add('hidden'); document.body.classList.remove('aligning'); draw(); }
+// The card for the target steps. It shows only what is needed now: choose and go, or centre.
+function renderAlignCard() {
+  const second = align.step === 3, list = alignChoices();
+  if (align.at !== 'moving' && align.at !== 'there' && !list.includes(align.target)) align.target = list[0] ?? null;
+  const t = align.target, last = align.skipped.at(-1);
+  let text, buttons;
+  if (!t) {
+    text = `<p>${last ? 'That was the last bright one that is high enough.' : 'Nothing bright is high enough for this right now.'}</p>`;
+    buttons = last ? '<button class="big go" data-al="again">Show them all again</button>' : '';
+  } else if (align.at === 'moving') {
+    text = `<p><b>Moving to ${inText(t)}…</b></p><p>Keep hands clear. <b>STOP</b> stops it at once.</p>`;
+    buttons = '';
+  } else if (align.at === 'there') {
+    text = `<ol><li>The finder's <b>red dot</b> shows where the telescope points. Drive with the joystick until it is on ${inText(t)}.</li>
+      <li>Look in the <b>eyepiece (21 mm)</b> and nudge ${inText(t)} to the middle.</li>
+      <li>Blurry? Turn the <b>focus knob</b> slowly until it is sharp.</li></ol>`;
+    buttons = `<button class="big go" data-al="middle">✅ It's in the middle!</button><button class="secondary" data-al="joystick">🕹️ Show joystick</button>
+      <button class="secondary" data-al="next">I can't find it</button><button class="secondary" data-al="go">Go again</button>`;
+  } else {
+    const intro = align.at === 'stopped' ? `<b>Stopped before it got to ${inText(t)}.</b> Go there again when you are ready.`
+      : `${last && !second ? `Let's try another one. ` : ''}<b>${t.name}</b> is in the ${dirWord(t)}. ${howToSpot(t)}${second || last ? '' : ' This is also your child\'s first look!'}`;
+    text = `<p>${intro}</p>
+      <div class="choice">${list.map((o) => `<button data-target="${o.name}" class="${o === t ? 'on' : ''}">${o.icon} ${o.name}<br><small class="dim">${dirWord(o)} · ${Math.round(o.alt)}° up</small></button>`).join('')}</div>
+      <p class="dim">It only turns <b>roughly</b> that way${second ? '.' : ', and can stop well to one side. The red-dot finder and the joystick do the rest.'}</p>`;
+    buttons = `<button class="big go" data-al="go">Go there${align.at === 'stopped' ? ' again' : ''} 🚀</button><button class="secondary" data-al="next">It's behind a tree or a house</button>`;
+  }
+  if (second && align.at !== 'moving') buttons += '<button class="secondary" data-al="skip">Skip</button>';
+  $('alignCard').innerHTML = `<div class="ac-head"><button class="icon" data-al="back" title="Back" aria-label="Back" ${align.at === 'moving' ? 'disabled' : ''}>←</button><small class="dim">Step ${align.step + 1} of ${ALIGN_STEPS.length}</small><button class="icon" data-al="close" title="Close" aria-label="Close">✕</button></div>
+    <h2>${ALIGN_STEPS[align.step].t}${t ? `: ${inText(t)} ${t.icon}` : ''}</h2>
+    <div class="ac-text">${second && align.at === 'idle' ? '<p class="dim">More accurate, but you can skip it: one is enough for the Moon and planets.</p>' : ''}${text}</div>
+    <div class="ac-btns">${buttons}</div>`;
+  $('alignCard').classList.remove('hidden');
+  document.body.classList.add('aligning');
+  draw(); // the map makes room for the card
 }
+// The telescope started, stopped or arrived (called for every change of tracking, so also while the stick is held).
+function alignMoved(tracked) {
+  const was = align.at, to = state.slewing?.to;
+  if (to) align.at = to === align.target ? 'moving' : 'idle';
+  else if (was === 'moving') align.at = tracked === align.target ? 'there' : 'stopped';
+  if (align.at !== was) renderAlignCard();
+}
+$('alignCard').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const t = align.target, a = b.dataset.al;
+  if (b.dataset.target) { align.target = ALIGN_SPOTS.find((x) => x.name === b.dataset.target); align.at = 'idle'; return renderAlignCard(); }
+  if (a === 'go') return t.alt < minAlt() ? toast(`⬇ ${t.name} is too low now. Pick something higher in the sky.`) : goTo(t);
+  if (a === 'joystick') return showPanel('control');
+  if (a === 'next') { align.skipped.push(t); align.at = 'idle'; return renderAlignCard(); }
+  if (a === 'again') { align.skipped = []; return renderAlignCard(); }
+  if (a === 'close') return closeAlignCard();
+  if (a === 'middle') {
+    // From now on the app knows where the telescope really points: at the target.
+    releaseStick();
+    state.scope = { az: t.az, alt: t.alt };
+    if (state.follow === 'scope') { state.az = t.az; state.alt = t.alt; }
+    setTracking(t);
+    toast(`✅ Got it! The telescope is on ${inText(t)}.`);
+    if (align.step === 2) align.first = t; else align.second = t;
+  }
+  openAlign(align.step + (a === 'back' ? -1 : 1));
+});
 
 const ALIGN_STEPS = [
   { t: 'Where?', html: () => `
@@ -1042,13 +1102,8 @@ const ALIGN_STEPS = [
       <li><span>👁️</span><div>Put in the <b>zoom eyepiece</b> and turn it to <b>21 mm</b>.</div></li>
     </ol>
     <p class="dim">Tip: Polaris (the North Star) is straight north. The phone compass helps, but stay away from metal.</p>` },
-  { t: 'First target', html: () => `
-    <h2>First target 🎯</h2>${alignTargetHtml()}
-    <div class="row gap"><button class="big go" style="padding:10px 16px">Go there 🚀</button><button class="secondary">🕹️ Show joystick</button><button class="big secondary" style="padding:10px 16px">✅ It's in the middle!</button></div>` },
-  { t: 'Second target', html: () => `
-    <h2>Second target (makes it more accurate) ✨</h2>
-    <p class="dim">You can skip this: one is enough for the Moon and planets.</p>${alignTargetHtml()}
-    <div class="row gap"><button class="big go" style="padding:10px 16px">Go there 🚀</button><button class="big secondary" style="padding:10px 16px">✅ It's in the middle!</button><button class="secondary">Skip</button></div>` },
+  { t: 'First target', card: true },
+  { t: 'Second target', card: true },
   { t: 'Done', html: () => `
     <h2>All set! 🎉</h2>
     <div class="illus">🌌</div>
@@ -1056,9 +1111,17 @@ const ALIGN_STEPS = [
     <p>Try one of <b>Tonight's best</b> on the left. Tip: if something isn't quite centred after a go-to, center it with the joystick and press <b>📌 Track this spot</b> on the Drive tab.</p>` },
 ];
 function openAlign(i = 0) {
-  if (i < 2) align = { target: null, first: null };
-  if (i === 2 && align.first) align = { target: align.first, first: null }; // back from the second target
-  if (i === 3) align.first ??= align.target;
+  if (i < 2) align = newAlign();
+  if (ALIGN_STEPS[i].card) {
+    if (i === 2 && align.first) align = { ...newAlign(), target: align.first }; // back from the second target
+    else if (i !== align.step) align.target = null;
+    Object.assign(align, { step: i, second: null, at: 'idle' });
+    closeModal(); offerResume(null);
+    return renderAlignCard();
+  }
+  align.step = i;
+  closeAlignCard();
+  if (i === 4) document.querySelector('[data-open="align"] b').textContent = align.second ? '2 targets' : '1 target';
   const steps = ALIGN_STEPS.map((s, k) => `<div class="st ${k < i ? 'done' : k === i ? 'cur' : ''}"><div class="b"></div>${s.t}</div>`).join('');
   openModal(`<div class="steps">${steps}</div><div class="step-body">${ALIGN_STEPS[i].html()}</div>
     <div class="step-nav"><button class="secondary" id="stBack" ${i === 0 ? 'disabled' : ''}>← Back</button>
@@ -1067,7 +1130,6 @@ function openAlign(i = 0) {
     el.querySelector('#stNext').onclick = () => (i === ALIGN_STEPS.length - 1 ? closeModal() : openAlign(i + 1));
     el.querySelectorAll('.choice').forEach((ch) => ch.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.target) { align.target = ALIGN_SPOTS.find((x) => x.name === b.dataset.target); return openAlign(i); }
       ch.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
     }));
   });

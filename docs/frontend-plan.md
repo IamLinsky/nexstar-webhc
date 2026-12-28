@@ -142,7 +142,7 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
 4. **Practice mode** (simulated mount) is always available and is the default when no adapter is
    present. Good for daytime learning and iPad.
 
-### 5.2 Alignment wizard (modal steps, then a non-blocking card while centring stars)
+### 5.2 Alignment wizard (modal steps, then a non-blocking card for the targets)
 1. **Where & when.** Default: **"Same place as last time"**, using the location saved with the
    settings, so this step is one tap. Otherwise use device location (Geolocation API), *or* a ZIP code (zippopotam), *or*
    a city search (Open-Meteo), *or* pick on a map (Leaflet). Time and time zone come from the
@@ -159,10 +159,10 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
    (already picked: it can't be mistaken, and it is the child's first look), bright planets, and
    1st-magnitude stars 20–70° up, well apart. The app slews there with the countdown, but can stop
    well to one side; the child centres it with the joystick, first in the red-dot finder, then in
-   the eyepiece at 21 mm.
-   Press **"It's in the middle!"**. This step shows as a **side card** so the map and joystick
-   stay usable.
-4. **Second target (optional, recommended).** Choose an object > 60° away in azimuth. Same flow.
+   the eyepiece at 21 mm. Only **"It's in the middle!"** completes the step; "I can't find it" and
+   "It's behind a tree or a house" offer the next choice. This step shows as a **side card** (over
+   the left list; on phones at the top of the map) so the map, joystick and STOP stay usable.
+4. **Second target (optional, recommended).** Choose an object > 60° away in azimuth. Same flow, with **Skip**.
 5. **Done.** Show the estimated pointing error compared with the eyepiece field ("well inside
    your 1.3° view").
 
