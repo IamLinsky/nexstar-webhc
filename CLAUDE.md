@@ -23,7 +23,7 @@ browser talks straight to the mount's two motor controllers over the **AUX bus**
 | `src/nexstar/protocol.js` | Pure AUX protocol helpers: frame `encode`, `checksum`, `FrameParser` (resyncs, reports junk and bad checksums), 24-bit position ↔ degrees, `describe`, `hex`/`parseHex`, `DEV`/`MC` tables |
 | `src/nexstar/transport.js` | `AuxBus extends EventTarget`: Web Serial transport with BUSY-line handling, echo check, request/reply matching, retries and serialised requests. **Stop motors with `stop()`**, not a queued MOVE 0: it goes ahead of everything and cancels moves that haven't been sent |
 | `tools/aux-test/` | **Comms test bench** (Phase 1), plain HTML/JS/ES modules |
-| `tests/protocol.test.html` | Browser-run unit tests for `protocol.js` (10 tests, including real bus captures) |
+| `tests/protocol.test.html` | Browser-run unit tests for `protocol.js` (including real bus captures) |
 | `tests/transport.test.html` | Browser-run STOP and timing tests for `transport.js`, against a fake serial port |
 | `mockup/` | **Clickable UI mockup** (Phase 2): static, fake data, simulated mount |
 | `docs/wiring.md` | RJ12 pinout, meter procedure, FT232RL interface circuits (diodes or 74HC125) |
