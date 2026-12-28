@@ -22,9 +22,17 @@ class FakePort {
     this.closes = 0;
     this.sent = []; // { t, dst, cmd, data }
     this.busyUntil = 0;
+    this.hung = []; // names of the port calls that never return: 'setSignals', 'getSignals', 'write'
     this.readable = new ReadableStream({ start: (c) => { this.rx = c; } });
-    this.writable = new WritableStream({
-      write: (bytes) => {
+    const makeWritable = () => new WritableStream({
+      write: (bytes, { signal }) => {
+        if (this.hung.includes('write')) {
+          // Like Web Serial: aborting ends the write, and the port then has a new stream.
+          return new Promise((_, reject) => signal.addEventListener('abort', () => {
+            this.writable = makeWritable();
+            reject(new Error('aborted'));
+          }));
+        }
         const f = new FrameParser().push(bytes).frames[0];
         this.sent.push({ t: performance.now(), dst: f.dst, cmd: f.cmd, data: [...f.data] });
         setTimeout(() => this.receive(bytes), echoMs);
@@ -33,6 +41,7 @@ class FakePort {
         setTimeout(() => this.receive(encode(f.dst, f.src, f.cmd, data)), echoMs + replyMs);
       },
     });
+    this.writable = makeWritable();
   }
   receive(bytes) { try { this.rx.enqueue(Uint8Array.from(bytes)); } catch {} } // closed by then
   /** The stream fails. Like Web Serial, replace it if reading can go on, or else leave none. */
@@ -43,8 +52,9 @@ class FakePort {
   }
   async open() { if (this.isOpen) throw new Error('already open'); this.isOpen = true; }
   async close() { this.isOpen = false; this.closes++; }
-  async setSignals() { if (this.signalFaults) { this.signalFaults--; throw new Error('signals failed'); } }
-  async getSignals() { return { clearToSend: performance.now() < this.busyUntil }; }
+  async setSignals() { await this.maybeHang('setSignals'); if (this.signalFaults) { this.signalFaults--; throw new Error('signals failed'); } }
+  async getSignals() { await this.maybeHang('getSignals'); return { clearToSend: performance.now() < this.busyUntil }; }
+  maybeHang(call) { return this.hung.includes(call) ? new Promise(() => {}) : null; }
   stopsTo(dst) { return this.sent.filter((s) => s.dst === dst && s.cmd === MC.MOVE_POS && s.data[0] === 0); }
   movesTo(dst) { return this.sent.filter((s) => s.dst === dst && s.cmd === MC.MOVE_POS && s.data[0] > 0); }
 }
@@ -332,6 +342,47 @@ await t('a STOP for the other axis goes out as soon as a busy bus is free', asyn
     is(await read, 'done');
     is(port.sent.map((s) => s.dst), [ALT, AZM]);
   }
+});
+
+// A port call that never returns, as with a driver or an adapter that is stuck.
+const timed = async (p) => { // STOP must be over within 4 s, whatever happens
+  const t0 = performance.now();
+  const r = await Promise.race([p, sleep(5000).then(() => 'still waiting after 5 s')]);
+  under(performance.now() - t0, 4300);
+  return r;
+};
+await t('a STOP goes out and is acknowledged when the control lines hang', async () => {
+  await Promise.all(['setSignals', 'getSignals'].map(async (call) => {
+    const { port, bus } = await connect();
+    port.hung = [call];
+    is([call, await timed(bus.stop([AZM, ALT]))], [call, [true, true]]);
+  }));
+});
+await t('a STOP reports failure in time when nothing can be written', async () => {
+  await Promise.all([['write'], ['setSignals', 'getSignals', 'write']].map(async (hung) => {
+    const { port, bus } = await connect();
+    port.hung = hung;
+    is(await timed(bus.stop([AZM, ALT])), [false, false]);
+    is(port.sent.length, 0);
+  }));
+});
+await t('a hung write does not block a later STOP', async () => {
+  const { port, bus } = await connect();
+  port.hung = ['write'];
+  const first = bus.stop([AZM]);
+  is(await timed(first), [false]);
+  port.hung = [];
+  is(await soon(bus.stop([AZM, ALT])), [true, true]);
+});
+await t('a move whose write hangs does not hold up the STOP, and is not sent after it', async () => {
+  const { port, bus } = await connect();
+  port.hung = ['write'];
+  const move = outcome(bus.request(AZM, MC.MOVE_POS, [9]));
+  await sleep(50); port.hung = [];
+  is(await soon(bus.stop([AZM])), [true]);
+  is(await soon(move), 'Error');
+  await sleep(200);
+  is([port.movesTo(AZM).length, port.stopsTo(AZM).length], [0, 1]);
 });
 
 out.innerHTML += `\n${pass} passed, ${fail} failed\n`;

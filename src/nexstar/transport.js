@@ -38,6 +38,27 @@ const STOP_GRACE_MS = 60;
 // it below STOP_GRACE_MS and the echo and reply timeouts, so a frame held back by noise still counts.
 const SILENCE_MS = 40;
 
+// Longest wait for the adapter to do one thing: read or set the control lines, or take a frame. That
+// needs a few ms (a frame is 9 ms on the wire). After this, the call counts as hung.
+const PORT_CALL_MS = 250;
+
+// stop() answers within this time, whatever the adapter does. Five tries for two axes that don't
+// reply take about 3 s, so this cuts nothing short unless port calls hang.
+const STOP_LIMIT_MS = 4000;
+
+/** The result of a port call, or an error if the call hangs. */
+async function unhung(call, name) {
+  let timer;
+  const hung = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`the adapter is stuck (${name} took > ${PORT_CALL_MS} ms)`)), PORT_CALL_MS);
+  });
+  try {
+    return await Promise.race([call, hung]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const MOTION = new Set([MC.GOTO_FAST, MC.GOTO_SLOW, MC.MOVE_POS, MC.MOVE_NEG, MC.SET_POS_GUIDERATE, MC.SET_NEG_GUIDERATE]);
 const startsMotion = (cmd, data) =>
   MOTION.has(cmd) && !((cmd === MC.MOVE_POS || cmd === MC.MOVE_NEG) && data[0] === 0);
@@ -249,8 +270,8 @@ export class AuxBus extends EventTarget {
   // ---- control lines -------------------------------------------------------
   async setBusy(asserted) {
     const { busyOut } = this.opts;
-    if (busyOut === 'dtr') await this.port.setSignals({ dataTerminalReady: asserted });
-    else if (busyOut === 'rts') await this.port.setSignals({ requestToSend: asserted });
+    if (busyOut === 'dtr') await unhung(this.port.setSignals({ dataTerminalReady: asserted }), 'setSignals');
+    else if (busyOut === 'rts') await unhung(this.port.setSignals({ requestToSend: asserted }), 'setSignals');
   }
 
   async releaseBusy(both = false) {
@@ -261,7 +282,7 @@ export class AuxBus extends EventTarget {
 
   /** true if BUSY line is low (someone holds the bus). Only meaningful with CTS wired to BUSY. */
   async busyIsLow() {
-    const s = await this.port.getSignals();
+    const s = await unhung(this.port.getSignals(), 'getSignals');
     return s.clearToSend; // CTS# pin low => clearToSend true
   }
 
@@ -303,7 +324,8 @@ export class AuxBus extends EventTarget {
   /**
    * Stop axes now, ahead of everything else on the bus.
    * @param {number[]} dsts axis addresses
-   * @returns {Promise<boolean[]>} for each axis, whether it acknowledged the stop
+   * @returns {Promise<boolean[]>} for each axis, whether it acknowledged the stop. Always settles
+   *   within STOP_LIMIT_MS; false means that the motor may still be running.
    */
   stop(dsts, { retries = 4 } = {}) {
     if (!this.port) return Promise.resolve(dsts.map(() => false));
@@ -317,7 +339,8 @@ export class AuxBus extends EventTarget {
     const acks = dsts.map((dst) => new Promise((resolve) => {
       const s = this.stops.get(dst) ?? { waiting: [], retryAt: 0 };
       s.left = retries + 1;
-      s.waiting.push(resolve);
+      const timer = setTimeout(() => resolve(false), STOP_LIMIT_MS);
+      s.waiting.push((acked) => { clearTimeout(timer); resolve(acked); });
       this.stops.set(dst, s);
     }));
     for (const wake of [...this.wakers]) wake();
@@ -404,10 +427,16 @@ export class AuxBus extends EventTarget {
    */
   async writeFrame(bytes, job = null) {
     if (!this.port) throw new Error('not connected');
+    // A STOP goes out even if the control lines fail: the mount may hear it without BUSY.
+    const unlessStop = (e) => {
+      if (job || !this.port) throw e;
+      this.log('error', `STOP goes on without the BUSY line: ${e.message}`);
+      return false;
+    };
     if (job) await this.letStopsPass(job);
     if (this.opts.senseBusy && this.opts.busyOut !== 'none') {
       const t0 = performance.now();
-      while (await this.busyIsLow()) {
+      while (await this.busyIsLow().catch(unlessStop)) {
         if (performance.now() - t0 > 250) throw new BusBusyError();
         await sleep(5);
         if (job) await this.letStopsPass(job);
@@ -415,11 +444,15 @@ export class AuxBus extends EventTarget {
     }
     const echo = this.listen((f) => sameBytes(f.raw, bytes));
     try {
-      await this.setBusy(true);
+      await this.setBusy(true).catch(unlessStop);
       if (job?.cancelled) throw new CancelledError();
       const writer = this.port.writable.getWriter();
       try {
-        await writer.write(bytes);
+        await unhung(writer.write(bytes), 'write');
+      } catch (e) {
+        // Throw away what is stuck, or every later frame would wait behind it. Don't wait for this.
+        writer.abort(e).catch(() => {});
+        throw e;
       } finally {
         writer.releaseLock();
       }
@@ -434,7 +467,7 @@ export class AuxBus extends EventTarget {
       return !!e;
     } finally {
       this.waiters.delete(echo);
-      await this.setBusy(false);
+      await this.setBusy(false).catch(unlessStop);
     }
   }
 
