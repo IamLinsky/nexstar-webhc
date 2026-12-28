@@ -121,17 +121,24 @@ const SCOPE = { focal: 660, aperture: 102 };
 const H_FL = 12.5;
 const afovFor = (f) => (f === H_FL ? 40 : 40 + ((21 - f) / 14) * 20);
 const MAX_USEFUL_MAG = 204; // ~2× aperture in mm
+// Only names a focal length from the 👁️ menu: a zoom click-stop while the zoom is kept, else the eyepiece
+// that's left. null when no eyepieces are kept.
 function eyepieceFor(o) {
+  const choices = epChoices();
+  if (!choices.length) return null;
+  const zoom = choices.some((c) => c.zoom);
+  const stops = choices.filter((c) => c.zoom === zoom).map((c) => c.f);
   const maxMag = SCOPE.aperture * 2;
-  if (o.type === 'star' && o.size === 0) return { f: 21, why: 'Stars are tiny points at any power. Start wide to find it, then zoom in.' };
-  if (o.type === 'planet') return { f: 7, why: o.id === 'saturn' ? 'Small and bright: zoom all the way in to 7 mm to see the rings.' : 'Small and bright: zoom all the way in to 7 mm.' };
-  // aim for object ≈ 55% of the true field
-  const needDeg = (o.size / 60) / 0.55;
-  let f = Math.max(7, Math.min(21, Math.round(needDeg * SCOPE.focal / afovFor(14))));
-  const tf = afovFor(f) / (SCOPE.focal / f);
-  const fits = o.size / 60 <= tf;
+  if (o.type === 'star' && o.size === 0) return { f: stops.at(-1), zoom, why: `Stars are tiny points at any power.${zoom ? ' Start wide to find it, then zoom in.' : ''}` };
+  if (o.type === 'planet' && !zoom) return { f: stops[0], zoom, why: 'Small and bright: it will look like a tiny disc.' };
+  if (o.type === 'planet') return { f: stops[0], zoom, why: o.id === 'saturn' ? 'Small and bright: zoom all the way in to 7 mm to see the rings.' : 'Small and bright: zoom all the way in to 7 mm.' };
+  // of the stops where the whole object fits, take the one it fills closest to 55%; if none, the widest
+  const fill = (f) => (o.size / 60) / epNumbers(f).tfov;
+  const fitting = stops.filter((f) => fill(f) <= 1);
+  const fits = fitting.length > 0;
+  const f = fits ? fitting.reduce((a, b) => (Math.abs(fill(b) - 0.55) < Math.abs(fill(a) - 0.55) ? b : a)) : stops.at(-1);
   void maxMag;
-  return { f, why: fits ? 'The whole thing fits in the view.' : 'Too big to fit — use the widest setting and sweep around.' };
+  return { f, zoom, why: fits ? 'The whole thing fits in the view.' : `Too big to fit: use ${f} mm and look around.` };
 }
 function epNumbers(f) {
   const mag = SCOPE.focal / f;
@@ -144,7 +151,7 @@ const EYEPIECES = [
 ];
 // menu entries, sorted by focal length; only eyepieces kept in the *saved* settings
 const epChoices = () => EYEPIECES.filter((e) => savedSettings[e.setting] !== 'off')
-  .flatMap((e) => e.stops.map((f) => ({ f, type: e.type }))).sort((a, b) => a.f - b.f);
+  .flatMap((e) => e.stops.map((f) => ({ f, type: e.type, zoom: e.stops.length > 1 }))).sort((a, b) => a.f - b.f);
 const epName = (f) => `${f} mm`;
 
 // ---------------------------------------------------------------- sky conditions (mock)
@@ -549,8 +556,14 @@ function renderInfo() {
 function renderEyepiece() {
   const o = state.sel;
   const rec = eyepieceFor(o);
+  $('epCanvas').parentElement.classList.toggle('hidden', !rec);
+  if (!rec) {
+    $('epMain').textContent = $('epYours').textContent = '';
+    $('epSub').textContent = 'Add an eyepiece in Setup to get a suggestion.';
+    return draw();
+  }
   const { mag, tfov } = epNumbers(rec.f);
-  $('epMain').innerHTML = `Zoom to <b>${rec.f} mm</b>`;
+  $('epMain').innerHTML = rec.zoom ? `Zoom to <b>${rec.f} mm</b>` : `Use the <b>${rec.f} mm</b> eyepiece`;
   $('epSub').textContent = `${Math.round(mag)}× · ${tfov.toFixed(2)}° view. ${rec.why}`;
   $('epYours').innerHTML = state.ep.f === rec.f ? '✅ That\'s what you have in.'
     : `You have <b>${epName(state.ep.f)}</b> in. Change it in the <b>👁️</b> menu at the top.`;
@@ -586,7 +599,7 @@ function renderEyepiece() {
 // ---------------------------------------------------------------- toolbar eyepiece menu
 function renderEpButton() {
   $('epNow').textContent = epName(state.ep.f);
-  const rec = state.sel ? eyepieceFor(state.sel).f : null;
+  const rec = (state.sel && eyepieceFor(state.sel)?.f) ?? null;
   $('epTip').classList.toggle('hidden', rec === null || rec === state.ep.f);
 }
 function placeMenu(menu, btn) {
@@ -601,7 +614,7 @@ $('btnEp').onclick = (e) => {
   const menu = $('epMenu');
   if (!menu.classList.contains('hidden')) return closeMenus();
   closeMenus();
-  const rec = state.sel ? eyepieceFor(state.sel).f : null;
+  const rec = (state.sel && eyepieceFor(state.sel)?.f) ?? null;
   const choices = epChoices();
   menu.innerHTML = `<h4>Which eyepiece is in?</h4>` + (choices.length ? '' : '<div class="note">No eyepieces. Add one in Setup.</div>') + choices.map((c) => {
     const { mag, tfov } = epNumbers(c.f);
