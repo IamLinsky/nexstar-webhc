@@ -832,14 +832,14 @@ const ALIGN_STEPS = [
   { t: 'Star 1', html: () => `
     <h2>First alignment star ⭐</h2>
     <p>We picked a bright one that is easy to find: <b>Capella</b> (high in the north-east, very bright, yellow).</p>
-    <div class="choice"><button class="on">Capella<br><small class="dim">bright · NE · 68° up</small></button><button>Saturn<br><small class="dim">bright · SW · 36° up</small></button><button>Sirius<br><small class="dim">brightest · SE · 16° up</small></button></div>
+    <div class="choice"><button class="on">Capella<br><small class="dim">bright · NE · 68° up</small></button><button>Saturn<br><small class="dim">bright · SW · 36° up</small></button><button>Rigel<br><small class="dim">bright · SE · 35° up</small></button></div>
     <ol><li>Press <b>Go there</b>. The telescope moves close to the star.</li>
     <li>Look through the <b>red dot finder</b>. Use the joystick to put the star on the red dot.</li>
     <li>Look in the <b>eyepiece (21 mm)</b> and nudge it to the middle.</li></ol>
     <div class="row gap"><button class="big go" style="padding:10px 16px">Go there 🚀</button><button class="secondary">🕹️ Show joystick</button><button class="big secondary" style="padding:10px 16px">✅ It's in the middle!</button></div>` },
   { t: 'Star 2', html: () => `
     <h2>Second star (makes it more accurate) ✨</h2>
-    <p>Now let's do one more, far away from the first: <b>Sirius</b> in the south-east.</p>
+    <p>Now let's do one more, far away from the first: <b>Saturn</b> in the south-west.</p>
     <p class="dim">You can skip this — one star is enough for the Moon and planets.</p>
     <div class="row gap"><button class="big go" style="padding:10px 16px">Go there 🚀</button><button class="big secondary" style="padding:10px 16px">✅ It's in the middle!</button><button class="secondary">Skip</button></div>` },
   { t: 'Done', html: () => `
