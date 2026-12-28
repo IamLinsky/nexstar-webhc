@@ -117,7 +117,7 @@ const OBJECTS = [
     fact: 'A red supergiant: a huge, old, orange-red star, hundreds of times wider than the Sun. It is very, very far away.', stats: { Distance: 'about 550 light years', Size: 'hundreds of Suns wide' } },
   { id: 'capella', name: 'Capella', type: 'star', icon: '🟡', ra: 5.278, dec: 45.998, mag: 0.08, size: 0, wow: 4,
     say: 'A bright, golden star, like a tiny lamp!',
-    fact: 'It looks like one star, but it is really four, much too close together to see one by one.', stats: { Distance: '43 light years' } },
+    fact: 'It looks like one star, but it is really four: two big ones very close together, and two small, faint ones farther out.', stats: { Distance: '43 light years' } },
   { id: 'rigel', name: 'Rigel', type: 'star', icon: '🔷', ra: 5.242, dec: -8.202, mag: 0.13, size: 0, wow: 4,
     say: 'A bright, blue-white star. It is Orion\'s foot!',
     fact: 'A giant blue-white star that marks Orion\'s foot. It shines tens of thousands of times brighter than the Sun, but it is very far away.', stats: { Distance: '860 light years' } },
