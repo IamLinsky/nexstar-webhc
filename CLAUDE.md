@@ -57,7 +57,8 @@ left running in the background.
 Verifies host ↔ mount communication and physical movement before any real UI is built. Its
 settings are saved in `localStorage`.
 
-1. **Connection:** Web Serial picker filtered to FTDI (VID 0x0403, PID 0x6001), 19200 8N2.
+1. **Connection:** Web Serial picker filtered to FTDI (VID 0x0403, PID 0x6001) unless
+   "Show all ports" is ticked in Settings, 19200 8N2.
    BUSY output on DTR, RTS or none; option to sense BUSY on CTS. DTR/RTS are released right
    after open, because Windows asserts DTR when the port opens.
 2. **Bench self-test** (mount unplugged): *Data echo test* (TX→DATA→RX loop) and

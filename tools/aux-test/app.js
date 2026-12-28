@@ -20,7 +20,7 @@ if (!('serial' in navigator)) {
 
 // ---------------------------------------------------------------- settings
 const SETTINGS_KEY = 'nexstar-aux-test-settings';
-const settingIds = ['optSrc', 'optBusyOut', 'optSenseBusy', 'optStopBits', 'optEchoMs', 'optReplyMs', 'optRetries', 'invAzm', 'invAlt', 'rate'];
+const settingIds = ['optSrc', 'optBusyOut', 'optSenseBusy', 'optStopBits', 'optEchoMs', 'optReplyMs', 'optRetries', 'invAzm', 'invAlt', 'rate', 'optAllPorts'];
 function loadSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
@@ -112,16 +112,25 @@ function setConnected(on) {
   if (!on && $('btnHoldData')) { holds.data = holds.busy = false; showHolds(); }
 }
 
+const FT232R = { usbVendorId: 0x0403, usbProductId: 0x6001 };
+let pickerHintShown = false;
 $('btnConnect').onclick = async () => {
+  const allPorts = $('optAllPorts').checked;
   try {
-    const port = await navigator.serial.requestPort({});
+    const port = await navigator.serial.requestPort(allPorts ? {} : { filters: [FT232R] });
     const info = port.getInfo();
     applyOptions();
     await bus.open(port, { baudRate: 19200, stopBits: Number($('optStopBits').value) });
     addLog('info', `USB VID:PID ${hex4(info.usbVendorId)}:${hex4(info.usbProductId)}${info.usbVendorId === 0x0403 ? ' (FTDI)' : ''}`);
     setConnected(true);
   } catch (e) {
-    addLog('error', `connect failed: ${e.message}`);
+    let hint = '';
+    // The picker was closed with nothing chosen: maybe the adapter isn't an FT232R, so it wasn't listed.
+    if (e.name === 'NotFoundError' && !allPorts && !pickerHintShown) {
+      hint = ' Only FTDI adapters are listed; to see others, tick "Show all ports" under Connection → Settings.';
+      pickerHintShown = true;
+    }
+    addLog('error', `connect failed: ${e.message}${hint}`);
   }
 };
 $('btnDisconnect').onclick = async () => {
