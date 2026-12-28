@@ -114,6 +114,16 @@ function setConnected(on) {
 
 const FT232R = { usbVendorId: 0x0403, usbProductId: 0x6001 };
 let pickerHintShown = false;
+/** First thing on every connection: an axis may still be moving from before the cable came out. */
+async function stopOnConnect() {
+  const acked = await bus.stop([DEV.AZM, DEV.ALT]);
+  if (!bus.connected) return; // the log already says that the connection ended
+  const silent = ['AZM', 'ALT'].filter((_, i) => !acked[i]);
+  addLog('info', !silent.length
+    ? 'Sent a STOP first, in case the mount was still moving: both axes stopped.'
+    : `Sent a STOP first, in case the mount was still moving: no answer from ${silent.join(' or ')}. ` +
+      'That is normal if the mount is off or not plugged in. If the telescope is moving, switch it off.');
+}
 $('btnConnect').onclick = async () => {
   const allPorts = $('optAllPorts').checked;
   try {
@@ -121,6 +131,7 @@ $('btnConnect').onclick = async () => {
     const info = port.getInfo();
     applyOptions();
     await bus.open(port, { baudRate: 19200, stopBits: Number($('optStopBits').value) });
+    stopOnConnect().catch(logFailure); // not awaited: with the mount off, it takes a few seconds
     addLog('info', `USB VID:PID ${hex4(info.usbVendorId)}:${hex4(info.usbProductId)}${info.usbVendorId === 0x0403 ? ' (FTDI)' : ''}`);
     setConnected(true);
   } catch (e) {

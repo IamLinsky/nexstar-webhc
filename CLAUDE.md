@@ -60,7 +60,8 @@ settings are saved in `localStorage`.
 1. **Connection:** Web Serial picker filtered to FTDI (VID 0x0403, PID 0x6001) unless
    "Show all ports" is ticked in Settings, 19200 8N2.
    BUSY output on DTR, RTS or none; option to sense BUSY on CTS. DTR/RTS are released right
-   after open, because Windows asserts DTR when the port opens.
+   after open, because Windows asserts DTR when the port opens. Every connect then sends a STOP to
+   both axes first, in case the mount was still moving.
 2. **Bench self-test** (mount unplugged): *Data echo test* (TX→DATA→RX loop) and
    *BUSY / CTS test*.
 3. **Probe mount:** ping AZM (0x10) and ALT (0x11) for firmware versions; or scan common
