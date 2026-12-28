@@ -100,8 +100,8 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
 - **Left panel:** search, filter chips, a sky conditions line (light pollution + Moon),
   "Tonight's best" tiles ranked by wow × visibility tonight, and the full object list.
 - **Right panel tabs:**
-  - **Info:** one big sentence for the child, a longer fact, stats, static best-eyepiece suggestion
-    with a simulated eyepiece view, Go to it!
+  - **Info:** one big sentence for the child, a longer fact, a simulated view for the eyepiece that is
+    in (with a best-eyepiece suggestion), stats, Go to it!
   - **Drive:** virtual joystick, top-speed slider, **Track this spot**. It doesn't touch the
     alignment.
   - **Setup:** minimal. Changes are staged and **Save → Confirm / Cancel** applies them; eyepieces

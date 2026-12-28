@@ -104,8 +104,8 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
   Picking from the list or tiles **flies the map** to the object and switches to Free.
 - **Right:** tabbed panels.
   - **Info:** one big sentence for the child (at most 10 words), a longer kid fact for the parent to
-    read out, stats, a static **Best eyepiece** suggestion with a simulated view (and
-    "you have 21 mm in; change it in the 👁 menu"), visibility, **Go to it!** (pinned
+    read out, **What you will see** (a simulated view for the eyepiece that is in, a plain line on
+    what to expect, and the best eyepiece for the object), stats, visibility, **Go to it!** (pinned
     to the bottom of the panel, so it never scrolls away). Tracking starts by itself after every
     go-to, so there is no separate tracking button.
   - **Drive:** virtual joystick (speed grows with distance from centre), max-rate slider,
@@ -326,7 +326,7 @@ Eyepieces on hand:
 | Larger than the widest field | "Too big to fit: use 21 mm and look around" |
 
 Show the magnification, the true field, the FoV circle on the map, and a **simulated eyepiece
-view** drawn to scale. Real DSS imagery via Aladin Lite comes later.
+view** drawn to scale (planets are enlarged, and the page says so). Real DSS imagery via Aladin Lite comes later.
 
 ### 5.8 Night mode
 A red multiply overlay over the whole page tints the map, panels and emoji (proven in the mockup),

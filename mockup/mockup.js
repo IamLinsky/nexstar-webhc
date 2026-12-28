@@ -189,7 +189,7 @@ const SKY_LEVELS = {
 };
 let skySetting = 'auto';
 const skyLevel = () => SKY_LEVELS[skySetting === 'auto' ? 'city' : skySetting];
-const MOON = { illum: 0.87 };
+const MOON = { illum: 0.87, limb: 160 }; // limb: where the lit edge faces, degrees counter-clockwise from straight up
 const angSep = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(vec(a.az, a.alt), vec(b.az, b.alt))))) * R2D;
 function seeing(o) {
   const moon = OBJECTS.find((x) => x.id === 'moon');
@@ -285,6 +285,33 @@ const C = {
   sky0: '#0b1430', sky1: '#03050c', ground: '#0d130d', horizon: '#3d6b3d', line: 'rgba(110,150,255,0.35)',
   label: 'rgba(200,210,240,0.8)', accent: '#ffb547', scope: '#ff5d5d', fov: '#ffb547', grid: 'rgba(255,255,255,0.07)',
 };
+const PLANET_COLOR = { jupiter: '#f2c38b', saturn: '#e8d49a', uranus: '#8fe0dc', venus: '#fff6dc' };
+// A ball lit from one side, with "up" turned towards the light. Leaves that turned frame in place for paint().
+function drawLit(c, x, y, r, illum, color, paint) {
+  c.save(); c.translate(x, y); c.rotate(-MOON.limb * D2R);
+  c.fillStyle = '#191b22'; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); // the dark part, only just visible
+  c.beginPath(); c.arc(0, 0, r, Math.PI, 0); c.ellipse(0, 0, r, r * Math.abs(2 * illum - 1), 0, 0, Math.PI, illum < 0.5);
+  c.fillStyle = color; c.fill();
+  if (paint) { c.clip(); paint(); }
+  c.restore();
+}
+// Dark patches and a few craters [x, y, radius], as parts of the Moon's radius: roughly the real ones, seen
+// with the lit edge at the top. The craters sit near the shadow, where they show best.
+const MOON_SEAS = [[0.5, -0.25, 0.3], [0.45, 0.3, 0.18], [0.12, 0.45, 0.22], [0.15, -0.65, 0.27], [-0.1, 0.68, 0.14], [-0.4, -0.6, 0.1], [-0.3, -0.25, 0.2]];
+const MOON_CRATERS = [[-0.68, -0.15, 0.08], [0.17, -0.33, 0.06], [-0.35, 0.42, 0.08], [-0.6, 0.25, 0.09], [0.68, 0.2, 0.06], [-0.15, 0.15, 0.06]];
+function drawMoon(c, x, y, r) {
+  drawLit(c, x, y, r, MOON.illum, '#efe7c6', () => {
+    c.fillStyle = 'rgba(110,108,105,0.45)';
+    c.beginPath(); // one shape, so that patches that touch don't show as rings
+    for (const [a, b, s] of MOON_SEAS) { c.moveTo((a + s) * r, b * r); c.arc(a * r, b * r, s * r, 0, 2 * Math.PI); }
+    c.fill();
+    if (r < 20) return; // too small on the map for craters
+    for (const [a, b, s] of MOON_CRATERS) {
+      c.fillStyle = '#fffbe8'; c.beginPath(); c.arc(a * r, b * r, s * r, 0, 7); c.fill();
+      c.fillStyle = 'rgba(70,66,60,0.75)'; c.beginPath(); c.arc(a * r, (b - s * 0.3) * r, s * r * 0.7, 0, 7); c.fill();
+    }
+  });
+}
 function draw() {
   if (!W) return;
   updateBasis();
@@ -325,12 +352,11 @@ function draw() {
     const p = project(o.az, o.alt); if (!p) continue;
     const r = Math.max(7, (o.size / 60) * pxPerDeg() / 2);
     if (o.type === 'moon') {
-      ctx.fillStyle = '#f3eccd'; ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(9, r), 0, 7); ctx.fill();
-      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(p[0] + Math.max(9, r) * 0.7, p[1], Math.max(9, r), -1.2, 1.2); ctx.fill();
+      drawMoon(ctx, p[0], p[1], Math.max(9, r));
     } else if (o.type === 'planet') {
-      ctx.fillStyle = o.id === 'jupiter' ? '#f2c38b' : o.id === 'saturn' ? '#e8d49a' : '#9fd8e8';
+      ctx.fillStyle = PLANET_COLOR[o.id];
       ctx.beginPath(); ctx.arc(p[0], p[1], 4.5, 0, 7); ctx.fill();
-      if (o.id === 'saturn') { ctx.strokeStyle = '#e8d49a'; ctx.beginPath(); ctx.ellipse(p[0], p[1], 9, 3, -0.3, 0, 7); ctx.stroke(); }
+      if (o.id === 'saturn') { ctx.strokeStyle = PLANET_COLOR.saturn; ctx.beginPath(); ctx.ellipse(p[0], p[1], 10, 1.5, 0.7, 0, 7); ctx.stroke(); }
     } else {
       ctx.strokeStyle = o.type === 'galaxy' ? '#c9a0ff' : o.type === 'nebula' ? '#7fe0c0' : '#9fc3ff';
       ctx.setLineDash(o.type === 'cluster' ? [3, 3] : []);
@@ -618,48 +644,87 @@ function renderInfo() {
   $('btnGoAnyway').classList.toggle('hidden', !faint);
   renderEyepiece();
 }
+// One plain line under the picture, so that nobody expects a photograph.
+function expectation(o) {
+  if (tooFaint(o)) return 'So faint tonight that you may not see it at all.';
+  if (o.type === 'moon') return 'Big and bright, with dark patches and round craters.';
+  if (o.type === 'planet') return 'It looks tiny, but it is really there.';
+  if (o.type === 'cluster') return 'Lots of sparkly little stars.';
+  if (o.type === 'star') return o.size ? 'Two bright dots, close together.' : 'A bright dot. Stars always look like dots.';
+  return 'A faint grey smudge.';
+}
+const PLANET_ZOOM = 8; // planets are drawn this much bigger: to scale, they would be 1–3 pixels in so small a picture
+const PREVIEW = 140; // px across
 function renderEyepiece() {
   const o = state.sel;
   const rec = eyepieceFor(o);
-  $('epCanvas').parentElement.classList.toggle('hidden', !rec);
+  document.querySelector('.eyepiece').classList.toggle('none', !rec);
   if (!rec) {
-    $('epMain').textContent = $('epYours').textContent = '';
-    $('epSub').textContent = 'Add an eyepiece in Setup to get a suggestion.';
+    $('epBest').textContent = 'Add an eyepiece in Setup to see what it will look like.';
     return draw();
   }
-  const { mag, tfov } = epNumbers(rec.f);
-  $('epMain').innerHTML = rec.zoom ? `Zoom to <b>${rec.f} mm</b>` : `Use the <b>${rec.f} mm</b> eyepiece`;
-  $('epSub').textContent = `${Math.round(mag)}× · ${tfov.toFixed(2)}° view. ${rec.why}`;
-  $('epYours').innerHTML = state.ep.f === rec.f ? '✅ That\'s what you have in.'
-    : `You have <b>${epName(state.ep.f)}</b> in. Change it in the <b>👁️</b> menu at the top.`;
-  // preview: simulated eyepiece view
-  const c = $('epCanvas').getContext('2d'), R = 60;
-  c.clearRect(0, 0, 120, 120);
+  const { mag, tfov } = epNumbers(state.ep.f);
+  $('epMain').innerHTML = `With the <b>${epName(state.ep.f)}</b> eyepiece that is in the telescope now`;
+  $('epSub').textContent = `${Math.round(mag)}× · ${tfov.toFixed(2)}° view`;
+  $('epSee').textContent = expectation(o);
+  $('epScale').textContent = o.type === 'planet' ? `The planet is drawn ${PLANET_ZOOM} times bigger here, to show its shape.` : '';
+  $('epBest').innerHTML = `${state.ep.f === rec.f ? '✅ This is the best one for it.' : `⭐ Better: ${rec.zoom ? 'zoom to' : 'use'} <b>${rec.f} mm</b>, then tell the <b>👁️</b> menu at the top.`} <span class="dim">${rec.why}</span>`;
+  drawPreview(o, tfov);
+  draw();
+}
+// The view in the eyepiece that is in, to scale (except planets), the way up it looks in the sky.
+function drawPreview(o, tfov) {
+  const cv = $('epCanvas'), c = cv.getContext('2d'), R = PREVIEW / 2;
+  cv.width = cv.height = PREVIEW * DPR; // sharp on any screen
+  c.scale(DPR, DPR);
   c.save(); c.beginPath(); c.arc(R, R, R, 0, 7); c.clip();
-  c.fillStyle = '#02030a'; c.fillRect(0, 0, 120, 120);
-  const pxDeg = 120 / tfov;
-  const sz = Math.max(2, (o.size / 60) * pxDeg);
+  c.fillStyle = '#02030a'; c.fillRect(0, 0, PREVIEW, PREVIEW);
+  const sz = (o.size / 60) * (PREVIEW / tfov);
+  const disc = (x, y, r, color) => { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
   seed = 99;
-  c.fillStyle = '#fff';
-  for (let i = 0; i < 25; i++) { c.globalAlpha = 0.3 + rnd() * 0.6; c.beginPath(); c.arc(rnd() * 120, rnd() * 120, 0.6 + rnd(), 0, 7); c.fill(); }
+  // background stars: none beside the bright Moon, few and dim beside a planet (they'd pass for its moons)
+  const planet = o.type === 'planet', count = o.type === 'moon' ? 0 : planet ? 8 : 25;
+  for (let i = 0; i < count; i++) { c.globalAlpha = planet ? 0.25 : 0.3 + rnd() * 0.5; disc(rnd() * PREVIEW, rnd() * PREVIEW, planet ? 0.5 : 0.5 + rnd() * 0.7, '#fff'); }
   c.globalAlpha = 1;
-  if (o.type === 'moon') { c.fillStyle = '#efe7c6'; c.beginPath(); c.arc(R, R, sz / 2, 0, 7); c.fill(); c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.arc(R + sz * 0.38, R, sz / 2, -1.3, 1.3); c.fill(); }
-  else if (o.type === 'planet') {
-    c.fillStyle = o.id === 'jupiter' ? '#f2c38b' : '#e8d49a'; c.beginPath(); c.arc(R, R, Math.max(2, sz / 2), 0, 7); c.fill();
-    if (o.id === 'saturn') { c.strokeStyle = '#e8d49a'; c.lineWidth = Math.max(1, sz / 10); c.beginPath(); c.ellipse(R, R, sz * 1.1, sz * 0.35, -0.3, 0, 7); c.stroke(); }
-    if (o.id === 'jupiter') { c.fillStyle = '#fff'; for (const dx of [-3.2, -1.6, 2.2, 4.5]) { c.beginPath(); c.arc(R + dx * sz, R, 1.1, 0, 7); c.fill(); } }
-  } else if (o.type === 'star') { c.fillStyle = '#fff'; c.beginPath(); c.arc(R, R, 2.6, 0, 7); c.fill(); if (o.id === 'mizar') { c.beginPath(); c.arc(R + sz * 0.9, R - sz * 0.3, 1.8, 0, 7); c.fill(); } }
-  else {
-    const grad = c.createRadialGradient(R, R, 0, R, R, sz / 2);
-    const col = o.type === 'galaxy' ? '220,200,255' : o.type === 'nebula' ? '170,240,220' : '200,220,255';
-    grad.addColorStop(0, `rgba(${col},${o.type === 'cluster' ? 0.15 : 0.55})`); grad.addColorStop(1, `rgba(${col},0)`);
-    c.fillStyle = grad;
-    c.beginPath(); if (o.type === 'galaxy') c.ellipse(R, R, sz / 2, sz / 5, 0.6, 0, 7); else c.arc(R, R, sz / 2, 0, 7); c.fill();
-    if (o.type === 'cluster') { c.fillStyle = '#dfe9ff'; for (let i = 0; i < 40; i++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * sz / 2; c.beginPath(); c.arc(R + Math.cos(a) * d, R + Math.sin(a) * d, 0.7 + rnd(), 0, 7); c.fill(); } }
+  if (o.type === 'moon') drawMoon(c, R, R, sz / 2);
+  else if (planet) {
+    const r = Math.max(1.5, (sz * PLANET_ZOOM) / 2);
+    c.translate(R, R);
+    if (o.id === 'venus') drawLit(c, 0, 0, r, 0.46, PLANET_COLOR.venus);
+    else disc(0, 0, r, PLANET_COLOR[o.id]);
+    if (o.id === 'saturn') {
+      // wider than the ball and nearly edge-on, with a dark gap on each side of the ball
+      c.rotate(0.7); c.strokeStyle = '#fff3cf'; c.lineWidth = Math.max(0.8, r * 0.3);
+      c.beginPath(); c.ellipse(0, 0, r * 2.1, r * 0.3, 0, 0, 7); c.stroke();
+    }
+    if (o.id === 'jupiter') { // this evening's moons in a line: distances in Jupiter widths, moved out so the enlarged planet doesn't cover them
+      c.rotate(-0.9);
+      for (const d of [-6.1, -1.2, 4.3, 4.9]) disc(d * sz + Math.sign(d) * r * 0.8, 0, 1, '#fff');
+    }
+  } else if (o.type === 'star') {
+    disc(R, R, 2.6, { betelgeuse: '#ffb27a', capella: '#ffe7a8' }[o.id] ?? '#eef3ff');
+    if (o.size) disc(R + sz * 0.9, R - sz * 0.4, 1.8, '#fff');
+  } else {
+    // as dim, and as small, as the sky score says: city light and moonlight drown the outer parts first
+    const left = 1 - seeing(o).loss;
+    if (o.type === 'cluster') {
+      for (let i = 0; i < 45; i++) {
+        const a = rnd() * 7, d = (Math.sqrt(rnd()) * sz) / 2, side = o.id === 'dbl' ? (i % 2 ? 0.27 : -0.27) * sz : 0; // two clumps
+        const k = side ? 0.4 : 1;
+        c.globalAlpha = 0.45 + 0.55 * left;
+        disc(R + side + Math.cos(a) * d * k, R + Math.sin(a) * d * k, 0.6 + rnd() * 1.2, '#dfe9ff');
+      }
+    } else {
+      const r = Math.max(3, (sz / 2) * left), a = Math.max(0.14, 0.75 * left ** 2);
+      c.translate(R, R);
+      if (o.type === 'galaxy') { c.rotate(0.6); c.scale(1, 0.4); }
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+      g.addColorStop(0, `rgba(205,210,215,${a})`); g.addColorStop(0.35, `rgba(205,210,215,${a * 0.45})`); g.addColorStop(1, 'rgba(205,210,215,0)');
+      disc(0, 0, r, g);
+    }
   }
   c.restore();
   c.strokeStyle = '#444'; c.lineWidth = 2; c.beginPath(); c.arc(R, R, R - 1, 0, 7); c.stroke();
-  draw();
 }
 // ---------------------------------------------------------------- toolbar eyepiece menu
 function renderEpButton() {

@@ -102,8 +102,11 @@ h3 small { text-transform: none; letter-spacing: 0; color: var(--dim); font-weig
 .eyepiece { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 10px 0; }
 .ep-title { font-weight: 600; margin-bottom: 6px; }
 .ep-row { display: flex; gap: 12px; align-items: center; }
-.ep-preview canvas { border-radius: 50%; display: block; background: #000; }
+.ep-preview canvas { width: 140px; height: 140px; border-radius: 50%; display: block; background: #000; }
 .ep-main { font-size: 16px; }
+.ep-see { margin: 8px 0 4px; font-size: 16px; font-weight: 600; }
+#epBest { margin-top: 6px; }
+.eyepiece.none > :not(.ep-title, #epBest) { display: none; }
 .ep-picker { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
 .ep-picker button { font-size: 12px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; }
 .ep-picker button.on { background: var(--accent); color: #1a1200; }
