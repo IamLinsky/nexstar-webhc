@@ -193,7 +193,10 @@ Pointing model:
 4. Slew: GOTO_FAST to near the target, then GOTO_SLOW for the final approach (Wayne found fast
    lands ~0.02° short). Poll SLEW_DONE. The map follows the reticle. A card shows a rocket on its way to
    the object's picture, the seconds left, and "Hands off, it's moving!"
-5. On arrival: "Arrived! Look in the eyepiece 👀". Tracking starts automatically.
+5. On arrival, tracking starts automatically and a card stays until it is answered: the simulated
+   eyepiece view, "Look in the little eyepiece. Don't touch, just look.", **I saw it! ⭐** (a star on the
+   tile and in the list for tonight, and the next tile as a suggestion) and **I can't see it** (help
+   for the grown-up, one step at a time).
 6. **Point telescope here** (tracking chip menu). When the map is moved off the telescope, a
    grey eyepiece circle marks the map centre; the red one stays on the telescope. It snaps to a
    catalog object inside the circle if there is one, otherwise it targets that patch of sky and

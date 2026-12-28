@@ -599,6 +599,10 @@ document.querySelectorAll('[data-follow]').forEach((b) => b.onclick = () => setF
 // ---------------------------------------------------------------- left list
 const LABEL = { moon: 'Moon', planet: 'Planet', star: 'Star', cluster: 'Star cluster', nebula: 'Nebula', galaxy: 'Galaxy' };
 let filter = 'all';
+// What was seen tonight gets a ⭐. This is the smallest form of the plan's sticker book (§6), which is the real feature.
+const seen = new Set();
+let tonight = []; // the objects on the tiles, in order
+const star = (o) => (seen.has(o) ? ' <span class="star" title="Seen tonight">⭐</span>' : '');
 // "Lowest height" as saved in Setup
 const minAlt = () => Number(savedSettings['Lowest height']);
 function visibilityText(o) {
@@ -619,14 +623,15 @@ function renderLeft() {
     .filter((t) => showpiece(t.o) || (t.o.moreThanDot && t.o.alt > 20 && t.score >= 3.5))
     .sort((a, b) => showpiece(b.o) - showpiece(a.o) || b.score - a.score).slice(0, 6)
     .sort((a, b) => (b.o.id === 'moon') - (a.o.id === 'moon') || b.score - a.score);
+  tonight = tiles.map((t) => t.o);
   $('highlights').innerHTML = tiles.map(({ o, why }) =>
-    `<button class="tile ${state.sel === o ? 'sel' : ''}" data-id="${o.id}"><span class="ti">${o.icon}</span><span><div class="tn">${o.name}</div><div class="ta">${visibilityText(o)}</div>${why ? `<div class="tw">${why}</div>` : ''}</span></button>`).join('');
+    `<button class="tile ${state.sel === o ? 'sel' : ''}" data-id="${o.id}"><span class="ti">${o.icon}</span><span><div class="tn">${o.name}${star(o)}</div><div class="ta">${visibilityText(o)}</div>${why ? `<div class="tw">${why}</div>` : ''}</span></button>`).join('');
   const q = $('search').value.trim().toLowerCase();
   const rows = OBJECTS.filter((o) => (filter === 'all' || o.type === filter || (filter === 'planet' && o.type === 'moon')))
     .filter((o) => !q || (o.name + ' ' + (o.cat || '') + ' ' + (o.con || '')).toLowerCase().includes(q))
     .sort((a, b) => b.alt - a.alt);
   $('objlist').innerHTML = rows.map((o) => { const sg = seeing(o); return (
-    `<li data-id="${o.id}" class="${o.alt < 0 || o.alt < minAlt() ? 'low' : ''} ${tooFaint(o) ? 'faint' : ''} ${state.sel === o ? 'sel' : ''}"><span class="li-i">${o.icon}</span><span>${o.name}${o.cat && o.cat !== o.name ? ` <span class="dim">${o.cat}</span>` : ''}${sg.why && o.alt > 0 && o.alt >= minAlt() ? `<div class="tw">${sg.why}</div>` : ''}</span><span class="li-a">${o.alt < 0 ? 'set' : Math.round(o.alt) + '°'}</span></li>`); }).join('')
+    `<li data-id="${o.id}" class="${o.alt < 0 || o.alt < minAlt() ? 'low' : ''} ${tooFaint(o) ? 'faint' : ''} ${state.sel === o ? 'sel' : ''}"><span class="li-i">${o.icon}</span><span>${o.name}${o.cat && o.cat !== o.name ? ` <span class="dim">${o.cat}</span>` : ''}${star(o)}${sg.why && o.alt > 0 && o.alt >= minAlt() ? `<div class="tw">${sg.why}</div>` : ''}</span><span class="li-a">${o.alt < 0 ? 'set' : Math.round(o.alt) + '°'}</span></li>`); }).join('')
     + `<li class="dim" style="cursor:default">Real app: ~13,000 more from OpenNGC + online lookup</li>`;
   $('listCount').textContent = `${rows.length} shown`;
 }
@@ -717,14 +722,15 @@ function renderEyepiece() {
   $('epSee').textContent = expectation(o);
   $('epScale').textContent = o.type === 'planet' ? `The planet is drawn ${PLANET_ZOOM} times bigger here, to show its shape.` : '';
   $('epBest').innerHTML = `${state.ep.f === rec.f ? '✅ This is the best one for it.' : `⭐ Better: ${rec.zoom ? 'zoom to' : 'use'} <b>${rec.f} mm</b>, then tell the <b>👁️</b> menu at the top.`} <span class="dim">${rec.why}</span>`;
-  drawPreview(o, tfov);
+  drawPreview($('epCanvas'), o, tfov);
   draw();
 }
 // The view in the eyepiece that is in, to scale (except planets), the way up it looks in the sky.
-function drawPreview(o, tfov) {
-  const cv = $('epCanvas'), c = cv.getContext('2d'), R = PREVIEW / 2;
-  cv.width = cv.height = PREVIEW * DPR; // sharp on any screen
-  c.scale(DPR, DPR);
+// The drawing is PREVIEW units across, whatever size the canvas has on the page.
+function drawPreview(cv, o, tfov) {
+  const c = cv.getContext('2d'), R = PREVIEW / 2, px = (cv.clientWidth || PREVIEW) * DPR; // sharp on any screen
+  cv.width = cv.height = px;
+  c.scale(px / PREVIEW, px / PREVIEW);
   c.save(); c.beginPath(); c.arc(R, R, R, 0, 7); c.clip();
   c.fillStyle = '#02030a'; c.fillRect(0, 0, PREVIEW, PREVIEW);
   const sz = (o.size / 60) * (PREVIEW / tfov);
@@ -805,7 +811,7 @@ $('btnEp').onclick = (e) => {
 $('epMenu').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-f]'); if (!b) return;
   state.ep.f = Number(b.dataset.f);
-  closeMenus(); renderEpButton(); renderEyepiece();
+  closeMenus(); renderEpButton(); renderEyepiece(); renderArrive();
   if (epNumbers(state.ep.f).mag > MAX_USEFUL_MAG) toast(`⚠ More than this telescope can show sharply (max ~${MAX_USEFUL_MAG}×): dim, blurry and shaky.`);
 });
 document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) closeMenus(); });
@@ -854,7 +860,7 @@ $('btnTrackSpot').onclick = trackSpot;
 const countdownSecs = () => { const n = parseInt(savedSettings.Countdown, 10); return n > 0 ? n : 3; };
 let cdTarget = null; // what the countdown on screen is for
 function startCountdown(o) {
-  offerResume(null);
+  offerResume(null); showArrive(null);
   cdTarget = o;
   let n = countdownSecs();
   $('cdTarget').textContent = o.name; $('cdNum').textContent = n;
@@ -914,11 +920,71 @@ function slewTo(o) {
     else {
       cancelSlew(); setTracking(o); draw();
       if (alignOpen() && o === align.target) return toast(`Nearly there! Look for ${inText(o)} through the red-dot finder.`);
+      if (o.type !== 'spot' && !alignOpen()) return showArrive(o);
       toast(`Arrived at ${o.name}! Look in the eyepiece 👀`);
-      speak(`We're here! Look in the little eyepiece. Don't touch, just look.`);
+      speak(`We're here! ${LOOK}`);
     }
   })(t0);
 }
+// ---------------------------------------------------------------- arrival card
+const LOOK = 'Look in the little eyepiece. Don\'t touch, just look.';
+let arrive = null; // { o, step }: 'look', 'seen', or the number of a help step. null: no card
+const wideEyepiece = () => epChoices().at(-1); // the one that shows the most sky; undefined when none is kept in Setup
+// For the parent, one at a time: [picture, question, what to do]
+const helpSteps = (o) => [
+  ['🔭', 'Is the lens cap off?', 'Look at the big front end of the telescope.'],
+  ['👁️', !wideEyepiece() ? 'Is an eyepiece in?' : wideEyepiece().zoom ? `Is the eyepiece turned to ${wideEyepiece().f} mm?` : `Is the ${wideEyepiece().f} mm eyepiece in?`, 'That one shows the most sky. Tell the 👁️ menu at the top too.'],
+  ['🔄', 'Turn the focus knob slowly.', 'Stop when it looks sharp.'],
+  ['🔴', `Is the red dot on ${inText(o)}?`, 'Look through the red-dot finder on top of the tube.'],
+  ['🕹️', 'Nudge it with the joystick.', `Put the red dot on ${inText(o)} and look again. Then press Track this spot.`],
+];
+function showArrive(o, step = 'look') {
+  arrive = o && { o, step };
+  $('arriveCard').classList.toggle('hidden', !o);
+  renderArrive();
+  if (!o) return;
+  if (step === 'look') speak(`Here it is: ${inText(o)}! ${LOOK}`);
+  else if (step === 'seen') speak(nextTile() ? `Well done! Next: ${inText(nextTile())}?` : 'Well done! That\'s all for tonight!');
+  else speak(helpSteps(o)[step][1]);
+}
+const nextTile = () => tonight.find((o) => !seen.has(o));
+function renderArrive() {
+  if (!arrive) return;
+  const { o, step } = arrive, next = nextTile(), help = helpSteps(o)[step];
+  const saw = '<button class="big go" data-ar="saw"><span>⭐</span>I saw it!</button>';
+  let title, pic, text, buttons;
+  if (step === 'look') {
+    title = `Here it is: ${inText(o)}!`;
+    pic = epChoices().length ? '<canvas></canvas>' : `<span>${o.icon}</span>`;
+    text = `<b>👁️ ${LOOK}</b><span class="dim small">${expectation(o)}${o.type === 'planet' && epChoices().length ? ` Drawn ${PLANET_ZOOM} times bigger here.` : ''}</span>`;
+    buttons = `${saw}<button class="big secondary" data-ar="help"><span>🤷</span>I can't see it</button>`;
+  } else if (step === 'seen') {
+    title = 'Well done!'; pic = '<span>⭐</span>';
+    text = next ? '<b>What shall we look at next?</b>' : '<b>That\'s all for tonight! 🌙</b>';
+    buttons = next ? `<button class="big go" data-ar="next"><span>${next.icon}</span>${next.name}</button>` : '';
+  } else {
+    title = `Grown-up help: ${step + 1} of ${helpSteps(o).length}`;
+    pic = `<span>${help[0]}</span>`; text = `<b>${help[1]}</b>${help[2]}`;
+    const last = step === helpSteps(o).length - 1;
+    buttons = `${last ? '<button class="secondary" data-ar="joystick">🕹️ Show joystick</button><button class="secondary" data-ar="track">📌 Track this spot</button>' : ''}
+      ${saw}<button class="big secondary" data-ar="${last ? 'look' : 'help'}"><span>${last ? '👁️' : '➡️'}</span>${last ? 'Look again' : 'Next'}</button>`;
+  }
+  $('arriveCard').innerHTML = `<h2>${title}</h2><button class="icon" data-ar="close" title="Close" aria-label="Close">✕</button>
+    <div class="ar-pic">${pic}</div><div class="ar-text">${text}</div><div class="ar-btns">${buttons}</div>`;
+  const cv = $('arriveCard').querySelector('canvas');
+  if (cv) drawPreview(cv, o, epNumbers(state.ep.f).tfov);
+}
+$('arriveCard').addEventListener('click', (e) => {
+  const a = e.target.closest('button')?.dataset.ar; if (!a) return;
+  const { o, step } = arrive;
+  if (a === 'saw') { seen.add(o); renderLeft(); showArrive(o, 'seen'); }
+  if (a === 'help') showArrive(o, step === 'look' ? 0 : step + 1);
+  if (a === 'look') showArrive(o);
+  if (a === 'joystick') showPanel('control');
+  if (a === 'track') trackSpot();
+  if (a === 'close') { showArrive(null); hush(); }
+  if (a === 'next') { const n = nextTile(); showArrive(null); select(n, { fly: true }); } // only shows it: Go is the child's to press
+});
 function setTracking(o) {
   if (o) offerResume(null);
   state.tracking = o || null;
@@ -948,7 +1014,7 @@ $('trackMenu').addEventListener('click', (e) => {
 });
 // The card after a STOP. It only offers: nothing moves until its button is pressed. It stays until it is
 // used or closed, or the telescope gets something new to do.
-let resume = null; // { o, goto }
+let resume = null; // { o, goto, look }: look: whose arrival card was still open
 function offerResume(r) {
   if (alignOpen()) r = null; // the wizard's card has its own "Go there again"
   resume = r;
@@ -959,10 +1025,11 @@ function offerResume(r) {
 }
 $('btnResumeClose').onclick = () => offerResume(null);
 $('btnResume').onclick = () => {
-  const { o, goto } = resume;
+  const { o, goto, look } = resume;
   // Following again needs no countdown while the telescope still points there: same rule as pointHere().
   if (!goto && angSep(o, state.scope) < epNumbers(state.ep.f).tfov / 2) {
     setTracking(o);
+    if (look) return showArrive(look);
     return toast(`📌 Following ${o.name} again. It will stay in view as the sky turns.`);
   }
   if (o.alt < minAlt()) return toast(`⬇ ${o.name} is too low now. Pick something higher in the sky.`);
@@ -972,7 +1039,10 @@ $('btnResume').onclick = () => {
 function estop() {
   const going = cdTarget ?? state.slewing?.to;
   if (going) offerResume({ o: going, goto: true });
-  else if (state.tracking) offerResume({ o: state.tracking, goto: false }); // else keep a card that is already there
+  else if (state.tracking) { // else keep a card that is already there
+    offerResume({ o: state.tracking, goto: false, look: arrive && arrive.step !== 'seen' ? arrive.o : null });
+    showArrive(null); // the carry-on card brings it back
+  }
   cancelCountdown();
   cancelSlew();
   releaseStick();
@@ -1096,7 +1166,7 @@ function renderAlignCard() {
     buttons = '';
   } else if (align.at === 'there') {
     text = `<ol><li>The finder's <b>red dot</b> shows where the telescope points. Drive with the joystick until it is on ${inText(t)}.</li>
-      <li>Look in the <b>eyepiece (21 mm)</b> and nudge ${inText(t)} to the middle.</li>
+      <li>Look in the <b>eyepiece${epChoices().length ? ` (${wideEyepiece().f} mm)` : ''}</b> and nudge ${inText(t)} to the middle.</li>
       <li>Blurry? Turn the <b>focus knob</b> slowly until it is sharp.</li></ol>`;
     buttons = `<button class="big go" data-al="middle">✅ It's in the middle!</button><button class="secondary" data-al="joystick">🕹️ Show joystick</button>
       <button class="secondary" data-al="next">I can't find it</button><button class="secondary" data-al="go">Go again</button>`;
@@ -1167,7 +1237,7 @@ const ALIGN_STEPS = [
       <li><span>🧭</span><div>Point the tube <b>north</b> and <b>level</b> with the ground. <span class="dim">(Compass: a little left ↺)</span></div></li>
       <li><span>⚫</span><div>Take the lens cap <b>off</b> the big front end. <span class="dim">Never while the Sun is up.</span></div></li>
       <li><span>🔴</span><div>Switch on the <b>red-dot finder</b>, the little sight on top of the tube.</div></li>
-      <li><span>👁️</span><div>Put in the <b>zoom eyepiece</b> and turn it to <b>21 mm</b>.</div></li>
+      <li><span>👁️</span><div>Put in the ${wideEyepiece()?.zoom ? `<b>zoom eyepiece</b> and turn it to <b>${wideEyepiece().f} mm</b>` : `<b>${wideEyepiece() ? `${wideEyepiece().f} mm ` : ''}eyepiece</b>`}.</div></li>
     </ol>
     <p class="dim">Tip: Polaris (the North Star) is straight north. The phone compass helps, but stay away from metal.</p>` },
   { t: 'First target', card: true },
@@ -1184,7 +1254,7 @@ function openAlign(i = 0) {
     if (i === 2 && align.first) align = { ...newAlign(), target: align.first }; // back from the second target
     else if (i !== align.step) align.target = null;
     Object.assign(align, { step: i, second: null, at: 'idle' });
-    closeModal(); offerResume(null);
+    closeModal(); offerResume(null); showArrive(null);
     return renderAlignCard();
   }
   align.step = i;
