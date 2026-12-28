@@ -87,6 +87,10 @@ export class FrameParser {
   reset() {
     this.buf = [];
   }
+  /** True while the start of a possible frame is held, waiting for the rest. */
+  get waiting() {
+    return this.buf.length > 0;
+  }
   /** @returns {{frames: object[], junk: number[][], bad: number[][]}} */
   push(bytes) {
     const frames = [];
@@ -122,6 +126,21 @@ export class FrameParser {
       frames.push(decodeRaw(raw));
     }
     return { frames, junk, bad };
+  }
+  /**
+   * Give up on the held bytes: the rest of that frame isn't coming, so its 0x3B was noise (or the
+   * frame was cut off). Reports it as junk and looks for good frames behind it. There is no clock
+   * in here: the caller decides when the line has been silent for long enough.
+   * @returns the same as push()
+   */
+  flush() {
+    const all = { frames: [], junk: [], bad: [] };
+    while (this.waiting) {
+      all.junk.push(this.buf.splice(0, 1)); // held bytes always start with a 0x3B
+      const r = this.push([]);
+      for (const k of Object.keys(all)) all[k].push(...r[k]);
+    }
+    return all;
   }
 }
 

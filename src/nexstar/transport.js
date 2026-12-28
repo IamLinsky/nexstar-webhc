@@ -25,6 +25,11 @@ export class CancelledError extends Error {
 // When a STOP is waiting, a reply that is probably already on its way gets this long to arrive.
 const STOP_GRACE_MS = 60;
 
+// After this much silence, the rest of a half-received frame isn't coming. Its bytes follow each
+// other at once, but USB may deliver them in two chunks one FTDI latency timer (16 ms) apart. Keep
+// it below STOP_GRACE_MS and the echo and reply timeouts, so a frame held back by noise still counts.
+const SILENCE_MS = 40;
+
 const MOTION = new Set([MC.GOTO_FAST, MC.GOTO_SLOW, MC.MOVE_POS, MC.MOVE_NEG, MC.SET_POS_GUIDERATE, MC.SET_NEG_GUIDERATE]);
 const startsMotion = (cmd, data) =>
   MOTION.has(cmd) && !((cmd === MC.MOVE_POS || cmd === MC.MOVE_NEG) && data[0] === 0);
@@ -87,6 +92,7 @@ export class AuxBus extends EventTarget {
     try {
       await this.readDone;
     } catch {}
+    clearTimeout(this.silence);
     try {
       await port.close();
     } catch {}
@@ -116,7 +122,15 @@ export class AuxBus extends EventTarget {
 
   onBytes(bytes) {
     this.dispatchEvent(new CustomEvent('raw', { detail: bytes }));
-    const { frames, junk, bad } = this.parser.push(bytes);
+    clearTimeout(this.silence);
+    this.handleParsed(this.parser.push(bytes));
+    // Noise can look like the start of a frame. Don't let it hold back the frames behind it.
+    if (this.parser.waiting) {
+      this.silence = setTimeout(() => this.handleParsed(this.parser.flush()), SILENCE_MS);
+    }
+  }
+
+  handleParsed({ frames, junk, bad }) {
     for (const j of junk) {
       this.stats.junk += j.length;
       this.log('junk', `junk ${j.length}B`, j);

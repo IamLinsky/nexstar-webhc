@@ -61,6 +61,32 @@ t('describe', () => {
   const f = new P.FrameParser().push(P.encode(0x10, 0x20, 0x01, [0x40, 0, 0])).frames[0];
   if (!P.describe(f).includes('90.0000°')) throw new Error(P.describe(f));
 });
+t('flush delivers a good frame held back by a stray frame start, and reports the stray bytes', () => {
+  const p = new P.FrameParser();
+  const good = P.encode(0x10, 0x20, 0x01, [1, 2, 3]);
+  const r1 = p.push([0x3b, 0x0d, ...good]);
+  is(r1.frames.length + r1.junk.length + r1.bad.length, 0); is(p.waiting, true);
+  const r2 = p.flush();
+  is(r2.frames.length, 1); eq(r2.frames[0].raw, good);
+  eq(r2.junk.flat(), [0x3b, 0x0d]); is(r2.bad.length, 0); is(p.waiting, false);
+});
+t('flush gets past a frame with a bad checksum', () => {
+  const p = new P.FrameParser();
+  const bad = [...P.encode(0x10, 0x20, 0x24)]; bad[bad.length - 1] ^= 0x55;
+  p.push([0x3b, 0x0d, ...bad, ...P.encode(0x11, 0x20, 0x24)]); // 14 bytes: not enough for LEN 0x0D
+  const r = p.flush();
+  is(r.frames.length, 1); is(r.frames[0].src, 0x11);
+  is(r.bad.length, 1); eq(r.bad[0], bad); is(p.waiting, false);
+});
+t('flush reports a cut-off frame as junk, and the next frame parses at once', () => {
+  const p = new P.FrameParser();
+  const good = P.encode(0x10, 0x20, 0x01, [1, 2, 3]);
+  p.push(good.slice(0, 6));
+  const r = p.flush();
+  is(r.frames.length, 0); eq(r.junk.flat(), good.slice(0, 6));
+  is(p.push(good).frames.length, 1);
+  is(p.flush().junk.length, 0); // nothing held, nothing to report
+});
 
 out.innerHTML += `\n${pass} passed, ${fail} failed\n`;
 document.title = fail ? `FAIL ${fail}` : `PASS ${pass}`;

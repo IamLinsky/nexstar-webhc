@@ -202,6 +202,38 @@ await t('a STOP that fails unexpectedly twice reports failure, and the queue kee
   is(await soon(bus.stop([AZM, ALT])), [true, true]);
 });
 
+// 3B 0D looks like the start of a 16-byte frame. The echo and the ack behind it are too short to fill it.
+await t('noise that looks like a frame start does not hold back the reply to a request', async () => {
+  const { port, bus } = await connect();
+  const junk = [];
+  bus.addEventListener('log', (e) => { if (e.detail.kind === 'junk') junk.push(...e.detail.bytes); });
+  port.receive([0x3b, 0x0d]);
+  is(!!(await bus.request(AZM, MC.MOVE_POS, [3])), true);
+  is([port.sent.length, bus.stats.timeouts, bus.stats.noEcho], [1, 0, 0]); // no retry
+  is([junk, bus.stats.junk, bus.stats.bad], [[0x3b, 0x0d], 2, 0]);
+});
+await t('noise that looks like a frame start does not hold back the ack of a STOP', async () => {
+  const { port, bus } = await connect();
+  port.receive([0x3b, 0x0d]);
+  is(await bus.stop([AZM], { retries: 0 }), [true]);
+  is(port.stopsTo(AZM).length, 1);
+});
+await t('a cut-off frame is reported as junk once the line is silent', async () => {
+  const { port, bus } = await connect();
+  port.receive(encode(AZM, 0x20, MC.GET_POSITION, [1, 2, 3]).slice(0, 6));
+  await sleep(100);
+  is(bus.stats.junk, 6);
+});
+await t('a frame behind noise is not lost when it arrives in two chunks 16 ms apart', async () => {
+  const { port, bus } = await connect();
+  const reply = encode(AZM, 0x20, MC.GET_POSITION, [1, 2, 3]);
+  port.receive([0x3b, 0x0d, ...reply.slice(0, 4)]);
+  await sleep(16);
+  port.receive(reply.slice(4));
+  await sleep(100);
+  is([bus.stats.rx, bus.stats.junk, bus.stats.bad], [1, 2, 0]);
+});
+
 out.innerHTML += `\n${pass} passed, ${fail} failed\n`;
 document.title = fail ? `FAIL ${fail}` : `PASS ${pass}`;
 window.__results = { pass, fail };
