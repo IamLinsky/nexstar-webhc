@@ -293,7 +293,8 @@ async function stopAll() {
   stopCount++;
   held.clear();
   document.querySelectorAll('.dir.active').forEach((b) => b.classList.remove('active'));
-  endGoto('stopped', 'pill');
+  endGoto('azm', 'stopped', 'pill');
+  endGoto('alt', 'stopped', 'pill');
   if (!bus.connected) return;
   await stopAxes('azm', 'alt');
 }
@@ -305,6 +306,7 @@ function startHold(axis, dir, src) {
 function endHold(axis, src) {
   if (held.get(axis) !== src) return;
   held.delete(axis);
+  endGoto(axis, 'stopped', 'pill'); // the STOP ends a go-to on this axis too
   stopAxes(axis).catch(logFailure);
 }
 document.querySelectorAll('.dir').forEach((btn) => {
@@ -345,15 +347,20 @@ window.addEventListener('blur', () => held.size && stopAll().catch(logFailure));
 document.addEventListener('visibilitychange', () => document.hidden && stopAll().catch(logFailure));
 
 // ---------------------------------------------------------------- goto
-let gotoRun = 0;
-let gotoActive = false;
-function showGoto(text, cls) { $('gotoState').textContent = text; $('gotoState').className = cls; }
-/** Finish the running go-to, if there is one, and show how it ended. */
-function endGoto(text, cls) {
-  if (!gotoActive) return;
-  gotoActive = false;
-  gotoRun++;
-  showGoto(text, cls);
+// Each axis has its own go-to and status, so both can run and be watched at the same time.
+const gotoRun = { azm: 0, alt: 0 };
+const gotoActive = { azm: false, alt: false };
+function showGoto(axis, text, cls) {
+  const el = axis === 'azm' ? $('gotoStateAzm') : $('gotoStateAlt');
+  el.textContent = text;
+  el.className = cls;
+}
+/** Finish the go-to running on this axis, if there is one, and show how it ended. */
+function endGoto(axis, text, cls) {
+  if (!gotoActive[axis]) return;
+  gotoActive[axis] = false;
+  gotoRun[axis]++;
+  showGoto(axis, text, cls);
 }
 /** The angle typed in a box. A blank box would otherwise count as 0° and move the mount there. */
 function angleFrom(id) {
@@ -362,20 +369,20 @@ function angleFrom(id) {
   return deg;
 }
 async function gotoAxis(axis, pos, fast) {
-  const run = ++gotoRun;
-  gotoActive = true;
+  const run = ++gotoRun[axis];
+  gotoActive[axis] = true;
   const r = await bus.request(AXIS[axis], fast ? MC.GOTO_FAST : MC.GOTO_SLOW, posToBytes(pos));
-  if (run !== gotoRun) return; // stopped, or replaced by a newer go-to
-  if (!r) return endGoto('no ack', 'pill bad');
-  showGoto('slewing…', 'pill warn');
+  if (run !== gotoRun[axis]) return; // stopped, or replaced by a newer go-to
+  if (!r) return endGoto(axis, 'no ack', 'pill bad');
+  showGoto(axis, 'slewing…', 'pill warn');
   const tStart = performance.now();
-  while (run === gotoRun && bus.connected) {
+  while (run === gotoRun[axis] && bus.connected) {
     await new Promise((res) => setTimeout(res, 500));
     const d = await bus.request(AXIS[axis], MC.SLEW_DONE, [], { retries: 1 });
     showPos(axis, await readPos(axis));
-    if (run !== gotoRun) return;
-    if (d && d.data[0] === 0xff) return endGoto(`done in ${((performance.now() - tStart) / 1000).toFixed(1)} s`, 'pill ok');
-    if (performance.now() - tStart > 180000) return endGoto('timeout', 'pill bad');
+    if (run !== gotoRun[axis]) return;
+    if (d && d.data[0] === 0xff) return endGoto(axis, `done in ${((performance.now() - tStart) / 1000).toFixed(1)} s`, 'pill ok');
+    if (performance.now() - tStart > 180000) return endGoto(axis, 'timeout', 'pill bad');
   }
 }
 $('btnGotoAbsFast').onclick = guard(() => gotoAxis($('gotoAxis').value, degToPos(angleFrom('gotoDeg')), true));
