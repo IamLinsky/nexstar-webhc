@@ -711,7 +711,10 @@ function pointHere() {
 $('btnTrackSpot').onclick = trackSpot;
 // "Countdown before moving" as saved in Setup ("5 s" → 5). Never skipped: anything unreadable counts from 3.
 const countdownSecs = () => { const n = parseInt(savedSettings.Countdown, 10); return n > 0 ? n : 3; };
+let cdTarget = null; // what the countdown on screen is for
 function startCountdown(o) {
+  offerResume(null);
+  cdTarget = o;
   let n = countdownSecs();
   $('cdTarget').textContent = o.name; $('cdNum').textContent = n;
   $('countdown').classList.remove('hidden');
@@ -719,11 +722,11 @@ function startCountdown(o) {
   cdTimer = setInterval(() => {
     n--;
     if (n > 0) { $('cdNum').textContent = n; return; }
-    clearInterval(cdTimer); $('countdown').classList.add('hidden');
+    cancelCountdown();
     slewTo(o);
   }, 1000);
 }
-function cancelCountdown(msg) { clearInterval(cdTimer); $('countdown').classList.add('hidden'); if (msg) toast(msg); }
+function cancelCountdown(msg) { clearInterval(cdTimer); cdTarget = null; $('countdown').classList.add('hidden'); if (msg) toast(msg); }
 $('cdCancel').onclick = () => cancelCountdown('Go-to cancelled.');
 // End the go-to in progress. Each slew animates on its own, so clearing state.slewing isn't enough.
 function cancelSlew() {
@@ -738,7 +741,7 @@ function slewTo(o) {
   const dalt = o.alt - from.alt;
   const dist = Math.hypot(daz, dalt), dur = Math.max(800, dist / 25 * 1000); // mock: 25°/s (real GT ~3-4°/s)
   const t0 = performance.now();
-  state.slewing = { cancel: false };
+  state.slewing = { cancel: false, to: o };
   const s = state.slewing;
   setTracking(null); $('trackName').textContent = o.name; $('roMotors').textContent = 'slewing…';
   (function step(t) {
@@ -755,6 +758,7 @@ function slewTo(o) {
   })(t0);
 }
 function setTracking(o) {
+  if (o) offerResume(null);
   state.tracking = o || null;
   $('trackChip').classList.toggle('off', !o && !state.slewing);
   $('trackVerb').textContent = o ? 'Tracking' : state.slewing ? 'Moving' : 'Telescope';
@@ -779,7 +783,32 @@ $('trackMenu').addEventListener('click', (e) => {
   if (b.dataset.a === 'here') pointHere();
   if (b.dataset.a === 'stop') { const n = state.tracking.name; setTracking(null); toast(`Stopped following ${n}. It will slowly drift out of view.`); }
 });
+// The card after a STOP. It only offers: nothing moves until its button is pressed. It stays until it is
+// used or closed, or the telescope gets something new to do.
+let resume = null; // { o, goto }
+function offerResume(r) {
+  resume = r;
+  $('resume').classList.toggle('hidden', !r);
+  if (!r) return;
+  $('resumeIcon').textContent = r.o.icon ?? '📌';
+  $('resumeText').textContent = r.goto ? `Go to ${r.o.name}` : `Follow ${r.o.name} again`;
+}
+$('btnResumeClose').onclick = () => offerResume(null);
+$('btnResume').onclick = () => {
+  const { o, goto } = resume;
+  // Following again needs no countdown while the telescope still points there: same rule as pointHere().
+  if (!goto && angSep(o, state.scope) < epNumbers(state.ep.f).tfov / 2) {
+    setTracking(o);
+    return toast(`📌 Following ${o.name} again. It will stay in view as the sky turns.`);
+  }
+  if (o.alt < minAlt()) return toast(`⬇ ${o.name} is too low now. Pick something higher in the sky.`);
+  if (state.follow === 'free' && offTarget()) setFollow('scope');
+  startCountdown(o);
+};
 function estop() {
+  const going = cdTarget ?? state.slewing?.to;
+  if (going) offerResume({ o: going, goto: true });
+  else if (state.tracking) offerResume({ o: state.tracking, goto: false }); // else keep a card that is already there
   cancelCountdown();
   cancelSlew();
   releaseStick();
@@ -832,6 +861,7 @@ const releaseStick = (() => {
     raf = requestAnimationFrame(loop);
     const max = Number($('maxRate').value);
     const mag = Math.hypot(...vec2), rate = Math.round(mag * max);
+    setTracking(null); // before the motors line below, which it also writes
     const ways = [vec2[1] > 0.15 ? 'up' : vec2[1] < -0.15 ? 'down' : '', vec2[0] > 0.15 ? 'right' : vec2[0] < -0.15 ? 'left' : ''];
     $('roMotors').textContent = rate ? `moving ${ways.filter(Boolean).join(' and ')} (speed ${rate})` : 'idle';
     const degPerFrame = [0, 0.0005, 0.001, 0.003, 0.01, 0.03, 0.08, 0.15, 0.3, 0.5][rate] * 4;
@@ -839,7 +869,6 @@ const releaseStick = (() => {
     // can't go below the lowest height; if it's already lower, it can only go up
     const floor = Math.min(state.scope.alt, minAlt());
     state.scope.alt = Math.max(floor, Math.min(90, state.scope.alt + vec2[1] * degPerFrame));
-    setTracking(null);
     if (state.follow === 'scope') { state.az = state.scope.az; state.alt = state.scope.alt; }
     draw();
   }

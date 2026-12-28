@@ -120,7 +120,9 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
 - **Overlays:** go-to countdown with Cancel and STOP; alignment wizard; connection help. The
   toolbar's STOP stays above all of them, and acts the moment it is pressed.
 - **Toasts** sit at the bottom of the map area, above the compass (above the bottom sheet on
-  phones), so they never cover the toolbar or its drop-down menus.
+  phones), so they never cover the toolbar or its drop-down menus. After a STOP, a card there
+  stays with one big button to carry on: the stopped go-to again (with its countdown), or following
+  the same object again (as **Point telescope here**, §5.3). It never moves anything by itself.
 - **Tablet portrait / phone:** the right panel becomes a bottom sheet, the left list becomes a
   slide-out drawer, and the toolbar's middle section scrolls. On a phone held sideways that is too wide
   for this layout, the list is still a drawer but the right panel stays at the side. **STOP is always
