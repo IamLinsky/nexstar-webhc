@@ -120,7 +120,9 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
 - **Toasts** sit at the bottom of the map area, above the compass (above the bottom sheet on
   phones), so they never cover the toolbar or its drop-down menus.
 - **Tablet portrait / phone:** the right panel becomes a bottom sheet, the left list becomes a
-  slide-out drawer, and the toolbar's middle section scrolls. **STOP is always visible.**
+  slide-out drawer, and the toolbar's middle section scrolls. On a phone held sideways that is too wide
+  for this layout, the list is still a drawer but the right panel stays at the side. **STOP is always
+  visible**, also while the drawer is open.
 
 ## 5. Key flows
 

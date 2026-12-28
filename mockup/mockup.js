@@ -7,7 +7,7 @@ const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 
 // ---------------------------------------------------------------- mock site/time
 const SITE = { lat: 40.0, lon: -75.2 }; // Philadelphia-ish
-const WHEN = Date.UTC(2026, 11, 27, 2, 0, 0); // 26 Dec 2026 21:00 EST
+const WHEN = Date.UTC(2026, 11, 27, 3, 0, 0); // 26 Dec 2026 22:00 EST
 
 function lstDeg(ms, lon) {
   const d = ms / 86400000 + 2440587.5 - 2451545.0;
@@ -22,6 +22,10 @@ function radecToAltAz(raH, decD) {
   const x = Math.sin(dec) * Math.cos(lat) - Math.cos(dec) * Math.sin(lat) * Math.cos(ha);
   return { alt: alt * R2D, az: ((Math.atan2(y, x) * R2D) + 360) % 360 };
 }
+// Where something is, for the child ("35° up · SE") and for the "Grown-up details" expanders.
+const compassDir = (az) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(az / 45) % 8];
+const plainPos = (p) => `${Math.round(p.alt)}° up · ${compassDir(p.az)}`;
+const exactPos = (p) => `Altitude ${p.alt.toFixed(1)}° · Azimuth ${p.az.toFixed(1)}°`;
 
 // ---------------------------------------------------------------- mock data
 // Bright stars [name, RA h, Dec °, mag]
@@ -56,21 +60,21 @@ const LINES = [
 ];
 // Catalog shown in list/tiles. size in arcmin.
 const OBJECTS = [
-  { id: 'moon', name: 'The Moon', type: 'moon', icon: '🌔', ra: 8.0, dec: 21, mag: -11.9, size: 31, wow: 10,
+  { id: 'moon', name: 'The Moon', type: 'moon', icon: '🌖', ra: 9.45, dec: 15, mag: -11.7, size: 31, wow: 10,
     fact: 'The Moon is about 384,000 km away. Look for craters along the line between light and dark — that\'s where shadows are longest!',
-    stats: { Distance: '384,400 km', Size: '3,474 km across', Phase: 'Waning gibbous (88%)' } },
-  { id: 'jupiter', name: 'Jupiter', type: 'planet', icon: '🟠', ra: 9.25, dec: 16.5, mag: -2.5, size: 0.75, wow: 9,
+    stats: { Distance: '384,400 km', Size: '3,474 km across', Phase: 'Waning gibbous (87%)' } },
+  { id: 'jupiter', name: 'Jupiter', type: 'planet', icon: '🟠', ra: 9.95, dec: 13.5, mag: -2.4, size: 0.75, wow: 9,
     fact: 'Jupiter is so big that 1,300 Earths could fit inside! Look for 4 tiny dots in a line next to it — those are its biggest moons.',
-    stats: { Distance: '650 million km', Size: '11× Earth', Moons: '95 known' } },
-  { id: 'saturn', name: 'Saturn', type: 'planet', icon: '🪐', ra: 0.62, dec: 2.6, mag: 0.9, size: 0.3, wow: 10,
+    stats: { Distance: '700 million km', Size: '11× Earth', Moons: '95 known' } },
+  { id: 'saturn', name: 'Saturn', type: 'planet', icon: '🪐', ra: 0.57, dec: 1.0, mag: 0.7, size: 0.3, wow: 10,
     fact: 'Saturn\'s rings are made of billions of chunks of ice and rock. Saturn is so light it would float in a (very big) bathtub!',
     stats: { Distance: '1.4 billion km', Size: '9× Earth', Rings: '280,000 km wide' } },
-  { id: 'uranus', name: 'Uranus', type: 'planet', icon: '🔵', ra: 3.85, dec: 20.4, mag: 5.6, size: 0.06, wow: 4,
+  { id: 'uranus', name: 'Uranus', type: 'planet', icon: '🔵', ra: 4.03, dec: 20.5, mag: 5.6, size: 0.06, wow: 4,
     fact: 'Uranus rolls around the Sun on its side. In the telescope it looks like a tiny blue-green dot.',
     stats: { Distance: '2.8 billion km', Size: '4× Earth', Year: '84 Earth years' } },
-  { id: 'venus', name: 'Venus', type: 'planet', icon: '⚪', ra: 14.8, dec: -12, mag: -4.3, size: 0.4, wow: 7,
+  { id: 'venus', name: 'Venus', type: 'planet', icon: '⚪', ra: 15.15, dec: -14.2, mag: -4.6, size: 0.4, wow: 7,
     fact: 'Venus is the hottest planet — hotter than an oven. It shows phases like the Moon.',
-    stats: { Distance: '160 million km', Size: 'about Earth', Rises: '4:40 AM' } },
+    stats: { Distance: '92 million km', Size: 'about Earth', Rises: '3:33 AM' } },
   { id: 'm42', lp: 0.35, name: 'Orion Nebula', type: 'nebula', icon: '☁️', ra: 5.588, dec: -5.39, mag: 4.0, size: 65, cat: 'M42', con: 'Orion', wow: 9,
     fact: 'A giant cloud of gas where new stars are being born right now! The light you see left it about 1,300 years ago.',
     stats: { Distance: '1,344 light years', Size: '24 light years', Brightness: 'easy' } },
@@ -103,7 +107,7 @@ const OBJECTS = [
   { id: 'polaris', name: 'Polaris', type: 'star', icon: '🧭', ra: 2.53, dec: 89.264, mag: 1.98, size: 0, wow: 5,
     fact: 'The North Star. It barely moves all night because Earth\'s axis points right at it.', stats: { Distance: '430 light years' } },
   { id: 'vega', name: 'Vega', type: 'star', icon: '💎', ra: 18.616, dec: 38.78, mag: 0.03, size: 0, wow: 3,
-    fact: 'In 12,000 years Vega will be the North Star!', stats: { Distance: '25 light years' } },
+    fact: 'In 12,000 years Vega will be the North Star!', stats: { Distance: '25 light years', Rises: '3:20 AM' } },
   { id: 'mizar', name: 'Mizar & Alcor', type: 'star', icon: '👀', ra: 13.399, dec: 54.93, mag: 2.2, size: 12, wow: 4,
     fact: 'A famous double star in the Big Dipper\'s handle — an old eyesight test.', stats: { Distance: '83 light years' } },
 ];
@@ -121,17 +125,24 @@ const SCOPE = { focal: 660, aperture: 102 };
 const H_FL = 12.5;
 const afovFor = (f) => (f === H_FL ? 40 : 40 + ((21 - f) / 14) * 20);
 const MAX_USEFUL_MAG = 204; // ~2× aperture in mm
+// Only names a focal length from the 👁️ menu: a zoom click-stop while the zoom is kept, else the eyepiece
+// that's left. null when no eyepieces are kept.
 function eyepieceFor(o) {
+  const choices = epChoices();
+  if (!choices.length) return null;
+  const zoom = choices.some((c) => c.zoom);
+  const stops = choices.filter((c) => c.zoom === zoom).map((c) => c.f);
   const maxMag = SCOPE.aperture * 2;
-  if (o.type === 'star' && o.size === 0) return { f: 21, why: 'Stars are tiny points at any power. Start wide to find it, then zoom in.' };
-  if (o.type === 'planet') return { f: 7, why: o.id === 'saturn' ? 'Small and bright: zoom all the way in to 7 mm to see the rings.' : 'Small and bright: zoom all the way in to 7 mm.' };
-  // aim for object ≈ 55% of the true field
-  const needDeg = (o.size / 60) / 0.55;
-  let f = Math.max(7, Math.min(21, Math.round(needDeg * SCOPE.focal / afovFor(14))));
-  const tf = afovFor(f) / (SCOPE.focal / f);
-  const fits = o.size / 60 <= tf;
+  if (o.type === 'star' && o.size === 0) return { f: stops.at(-1), zoom, why: `Stars are tiny points at any power.${zoom ? ' Start wide to find it, then zoom in.' : ''}` };
+  if (o.type === 'planet' && !zoom) return { f: stops[0], zoom, why: 'Small and bright: it will look like a tiny disc.' };
+  if (o.type === 'planet') return { f: stops[0], zoom, why: o.id === 'saturn' ? 'Small and bright: zoom all the way in to 7 mm to see the rings.' : 'Small and bright: zoom all the way in to 7 mm.' };
+  // of the stops where the whole object fits, take the one it fills closest to 55%; if none, the widest
+  const fill = (f) => (o.size / 60) / epNumbers(f).tfov;
+  const fitting = stops.filter((f) => fill(f) <= 1);
+  const fits = fitting.length > 0;
+  const f = fits ? fitting.reduce((a, b) => (Math.abs(fill(b) - 0.55) < Math.abs(fill(a) - 0.55) ? b : a)) : stops.at(-1);
   void maxMag;
-  return { f, why: fits ? 'The whole thing fits in the view.' : 'Too big to fit — use the widest setting and sweep around.' };
+  return { f, zoom, why: fits ? 'The whole thing fits in the view.' : `Too big to fit: use ${f} mm and look around.` };
 }
 function epNumbers(f) {
   const mag = SCOPE.focal / f;
@@ -144,7 +155,7 @@ const EYEPIECES = [
 ];
 // menu entries, sorted by focal length; only eyepieces kept in the *saved* settings
 const epChoices = () => EYEPIECES.filter((e) => savedSettings[e.setting] !== 'off')
-  .flatMap((e) => e.stops.map((f) => ({ f, type: e.type }))).sort((a, b) => a.f - b.f);
+  .flatMap((e) => e.stops.map((f) => ({ f, type: e.type, zoom: e.stops.length > 1 }))).sort((a, b) => a.f - b.f);
 const epName = (f) => `${f} mm`;
 
 // ---------------------------------------------------------------- sky conditions (mock)
@@ -158,7 +169,7 @@ const SKY_LEVELS = {
 };
 let skySetting = 'auto';
 const skyLevel = () => SKY_LEVELS[skySetting === 'auto' ? 'city' : skySetting];
-const MOON = { illum: 0.88 };
+const MOON = { illum: 0.87 };
 const angSep = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(vec(a.az, a.alt), vec(b.az, b.alt))))) * R2D;
 function seeing(o) {
   const moon = OBJECTS.find((x) => x.id === 'moon');
@@ -179,12 +190,14 @@ const state = {
   follow: 'scope',
   scope: { az: 0, alt: 0 },
   sel: OBJECTS.find((o) => o.id === 'm42'),
-  tracking: true,
+  tracking: null, // the object being followed, or null
   showLines: true,
+  showNames: true,
   ep: { f: 21 },
   slewing: null,
 };
 state.scope = { az: state.sel.az, alt: state.sel.alt };
+state.tracking = state.sel; // the page opens already tracking it
 state.ep = { f: 21 }; // what is actually in the telescope; the user changes it from the 👁️ menu
 
 // ---------------------------------------------------------------- projection
@@ -212,7 +225,8 @@ function updateBasis() {
   // centre the projection in the area not covered by the side panels / toolbar
   const lp = $('left'), rp = $('right'), tb = $('toolbar');
   const side = (el) => el.offsetWidth > 0 && el.offsetWidth < W * 0.6; // docked at a side (not hidden, not bottom sheet)
-  const lx = side(lp) ? lp.getBoundingClientRect().right : 0;
+  const drawer = $('btnFind').offsetWidth > 0; // the list opens over the map, so the map doesn't make room for it
+  const lx = side(lp) && !drawer ? lp.getBoundingClientRect().right : 0;
   const rx = side(rp) ? rp.getBoundingClientRect().left : W;
   const ty = tb.getBoundingClientRect().bottom;
   const by = side(rp) || rp.offsetWidth === 0 ? H : rp.getBoundingClientRect().top;
@@ -280,7 +294,7 @@ function draw() {
     const p = project(s.az, s.alt); if (!p) continue;
     ctx.fillStyle = '#fff';
     ctx.beginPath(); ctx.arc(p[0], p[1], starR(s.mag), 0, 7); ctx.fill();
-    if (s.mag < 1.7 || state.fov < 30) { ctx.fillStyle = C.label; ctx.fillText(s.n, p[0] + 6, p[1] - 4); }
+    if (state.showNames && (s.mag < 1.7 || state.fov < 30)) { ctx.fillStyle = C.label; ctx.fillText(s.n, p[0] + 6, p[1] - 4); }
   }
   // catalog objects (non-star)
   for (const o of OBJECTS) {
@@ -301,7 +315,7 @@ function draw() {
       if (o.type === 'galaxy') ctx.ellipse(p[0], p[1], r, r * 0.4, 0.6, 0, 7); else ctx.arc(p[0], p[1], r, 0, 7);
       ctx.stroke(); ctx.setLineDash([]);
     }
-    ctx.fillStyle = C.accent; ctx.fillText(o.name, p[0] + 10, p[1] + 14);
+    if (state.showNames) { ctx.fillStyle = C.accent; ctx.fillText(o.name, p[0] + 10, p[1] + 14); }
   }
 
   // ground + horizon (drawn after sky objects so it hides what is below)
@@ -388,18 +402,20 @@ function draw() {
     ctx.fillText(label, Math.max(V.lx + 4, Math.min(V.rx - lw - 4, ex - lw / 2 - c * (lw / 2 + 18))), ey - s * 24 + 4);
   }
   $('fovRead').textContent = `${state.fov < 10 ? state.fov.toFixed(1) : Math.round(state.fov)}°`;
-  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-  $('compassTxt').textContent = `Looking ${dirs[Math.round(state.az / 45) % 8]} · ${Math.round(state.alt)}° up`;
-  $('roAltAz').textContent = `Alt ${state.scope.alt.toFixed(1)}° · Az ${state.scope.az.toFixed(1)}°`;
+  $('compassTxt').textContent = `Looking ${compassDir(state.az)} · ${Math.round(state.alt)}° up`;
+  $('roPointing').textContent = plainPos(state.scope);
+  $('roExact').textContent = exactPos(state.scope);
 }
 
 // ---------------------------------------------------------------- map interaction
 const pointers = new Map();
 let pinchStart = null, dragMoved = false;
+let multiTouch = false; // two fingers were down during this gesture, so it can't end as a tap
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   dragMoved = false;
+  multiTouch = pointers.size > 1;
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     pinchStart = { d: Math.hypot(a.x - b.x, a.y - b.y), fov: state.fov };
@@ -425,7 +441,7 @@ canvas.addEventListener('pointermove', (e) => {
   draw();
 });
 const endPtr = (e) => {
-  const wasTap = pointers.size === 1 && !dragMoved;
+  const wasTap = pointers.size === 1 && !dragMoved && !multiTouch;
   pointers.delete(e.pointerId); if (pointers.size < 2) pinchStart = null;
   if (wasTap && e.type === 'pointerup') pick(e.offsetX, e.offsetY);
 };
@@ -463,7 +479,10 @@ function pick(x, y) {
     if (d < bd) { bd = d; best = o; }
   }
   if (best) select(best);
-  else { const c = unproject(x, y); toast(`Empty sky at Alt ${c.alt.toFixed(1)}° Az ${c.az.toFixed(1)}° (real app: nearest catalog object)`); }
+  else {
+    const c = unproject(x, y);
+    toast(c.alt < 0 ? 'That\'s the ground! Tap higher up, in the sky.' : `Empty sky here: ${plainPos(c)} (real app: nearest catalog object)`);
+  }
 }
 
 // ---------------------------------------------------------------- follow modes
@@ -489,11 +508,14 @@ const minAlt = () => Number(savedSettings['Lowest height']);
 function visibilityText(o) {
   if (o.alt < 0) return 'Below the horizon';
   if (o.alt < minAlt()) return 'Too low right now';
-  return `${Math.round(o.alt)}° up · ${['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(o.az / 45) % 8]}`;
+  return plainPos(o);
 }
+// Magnitude in plain words, for objects without a hand-written Brightness. Lower is brighter:
+// below 2.5 it shows even in a city sky, below 4.5 in a suburban sky, below 7 in binoculars.
+const brightnessWord = (mag) => (mag < 2.5 ? 'very easy' : mag < 4.5 ? 'easy' : mag < 7 ? 'medium' : 'hard');
 function renderLeft() {
   const lv = skyLevel(), moon = OBJECTS.find((x) => x.id === 'moon');
-  $('skyCond').innerHTML = `${lv.icon} <b>${lv.name}</b> <span class="dim">(Bortle ${lv.bortle}${skySetting === 'auto' ? ', from location' : ''})</span> · 🌔 Moon ${Math.round(MOON.illum * 100)}% ${moon.alt > 0 ? '<span class="dim">and up</span>' : '<span class="dim">set</span>'}`;
+  $('skyCond').innerHTML = `${lv.icon} <b>${lv.name}</b> ${skySetting === 'auto' ? '<span class="dim">(from location)</span> ' : ''}· 🌖 Moon ${Math.round(MOON.illum * 100)}% ${moon.alt > 0 ? '<span class="dim">and up</span>' : '<span class="dim">set</span>'}`;
   const tiles = OBJECTS.filter((o) => o.alt > 20 && o.alt >= minAlt()).map((o) => ({ o, ...seeing(o) }))
     .filter((t) => t.score >= 3.5).sort((a, b) => b.score - a.score).slice(0, 8);
   $('highlights').innerHTML = tiles.map(({ o, why }) =>
@@ -510,7 +532,20 @@ function renderLeft() {
 $('left').addEventListener('click', (e) => {
   const el = e.target.closest('[data-id]'); if (!el) return;
   select(OBJECTS.find((o) => o.id === el.dataset.id), { fly: true });
+  openLeft(false);
 });
+// Phones: the list is a drawer, opened by the Find button (which only shows there).
+function openLeft(open) {
+  if (open === document.body.classList.contains('left-open')) return;
+  document.body.classList.toggle('left-open', open);
+  $('btnFind').setAttribute('aria-expanded', open);
+  if (!open) $('search').blur(); // so Space means STOP again, not a space in the hidden search box
+}
+$('btnFind').onclick = () => openLeft(!document.body.classList.contains('left-open'));
+$('btnLeftClose').onclick = $('leftShade').onclick = () => openLeft(false);
+$('skyCond').addEventListener('click', () => openLeft(false)); // it opens Setup, which the drawer would hide
+$('search').addEventListener('input', () => { $('left').scrollTop = 0; });
+window.addEventListener('resize', () => { if (!$('btnFind').offsetWidth) openLeft(false); });
 $('search').addEventListener('input', renderLeft);
 $('skyCond').onclick = () => { showPanel('setup'); $('setSky').focus(); toast('Sky darkness is set in Setup. Automatic uses a light-pollution map for your location.'); };
 document.querySelectorAll('.fchip').forEach((b) => b.onclick = () => {
@@ -532,23 +567,31 @@ function renderInfo() {
   $('infoName').textContent = o.name;
   $('infoType').textContent = [LABEL[o.type], o.cat, o.con && `in ${o.con}`].filter(Boolean).join(' · ');
   $('infoFact').textContent = o.fact;
-  const stats = { ...o.stats, 'Height in sky': o.alt < 0 ? 'below horizon' : `${o.alt.toFixed(0)}°`, Brightness: o.stats.Brightness || `mag ${o.mag}` };
+  const stats = { ...o.stats, 'Height in sky': o.alt < 0 ? 'below horizon' : `${o.alt.toFixed(0)}°`, Brightness: o.stats.Brightness || brightnessWord(o.mag) };
   $('infoStats').innerHTML = Object.entries(stats).map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  const lv = skyLevel();
+  $('infoExact').innerHTML = `${exactPos(o)}<br>Magnitude ${o.mag}<br>${lv.name}: Bortle class ${lv.bortle}`;
   const vis = $('infoVis');
   const reachable = o.alt >= minAlt();
   vis.className = `visibility ${reachable ? '' : 'bad'}`;
   const sg = seeing(o);
   vis.textContent = reachable
     ? `${sg.loss > 0.6 ? '⚠' : '✅'} Up now: ${visibilityText(o)}. ${sg.why ? sg.why + '.' : 'Good time to look!'}`
-    : o.alt < 0 ? '🌍 Below the horizon right now. (Real app: "rises at 4:40 AM")' : '⬇ Too low — trees and houses are in the way. Wait for it to rise higher.';
+    : o.alt < 0 ? `🌍 Below the horizon right now. (Real app: "rises at ${o.stats.Rises}")` : '⬇ Too low — trees and houses are in the way. Wait for it to rise higher.';
   $('btnGoto').disabled = !reachable;
   renderEyepiece();
 }
 function renderEyepiece() {
   const o = state.sel;
   const rec = eyepieceFor(o);
+  $('epCanvas').parentElement.classList.toggle('hidden', !rec);
+  if (!rec) {
+    $('epMain').textContent = $('epYours').textContent = '';
+    $('epSub').textContent = 'Add an eyepiece in Setup to get a suggestion.';
+    return draw();
+  }
   const { mag, tfov } = epNumbers(rec.f);
-  $('epMain').innerHTML = `Zoom to <b>${rec.f} mm</b>`;
+  $('epMain').innerHTML = rec.zoom ? `Zoom to <b>${rec.f} mm</b>` : `Use the <b>${rec.f} mm</b> eyepiece`;
   $('epSub').textContent = `${Math.round(mag)}× · ${tfov.toFixed(2)}° view. ${rec.why}`;
   $('epYours').innerHTML = state.ep.f === rec.f ? '✅ That\'s what you have in.'
     : `You have <b>${epName(state.ep.f)}</b> in. Change it in the <b>👁️</b> menu at the top.`;
@@ -584,7 +627,7 @@ function renderEyepiece() {
 // ---------------------------------------------------------------- toolbar eyepiece menu
 function renderEpButton() {
   $('epNow').textContent = epName(state.ep.f);
-  const rec = state.sel ? eyepieceFor(state.sel).f : null;
+  const rec = (state.sel && eyepieceFor(state.sel)?.f) ?? null;
   $('epTip').classList.toggle('hidden', rec === null || rec === state.ep.f);
 }
 function placeMenu(menu, btn) {
@@ -599,7 +642,7 @@ $('btnEp').onclick = (e) => {
   const menu = $('epMenu');
   if (!menu.classList.contains('hidden')) return closeMenus();
   closeMenus();
-  const rec = state.sel ? eyepieceFor(state.sel).f : null;
+  const rec = (state.sel && eyepieceFor(state.sel)?.f) ?? null;
   const choices = epChoices();
   menu.innerHTML = `<h4>Which eyepiece is in?</h4>` + (choices.length ? '' : '<div class="note">No eyepieces. Add one in Setup.</div>') + choices.map((c) => {
     const { mag, tfov } = epNumbers(c.f);
@@ -651,8 +694,10 @@ function pointHere() {
   startCountdown(target);
 }
 $('btnTrackSpot').onclick = trackSpot;
+// "Countdown before moving" as saved in Setup ("5 s" → 5). Never skipped: anything unreadable counts from 3.
+const countdownSecs = () => { const n = parseInt(savedSettings.Countdown, 10); return n > 0 ? n : 3; };
 function startCountdown(o) {
-  let n = 3;
+  let n = countdownSecs();
   $('cdTarget').textContent = o.name; $('cdNum').textContent = n;
   $('countdown').classList.remove('hidden');
   clearInterval(cdTimer);
@@ -763,7 +808,8 @@ const releaseStick = (() => {
     raf = requestAnimationFrame(loop);
     const max = Number($('maxRate').value);
     const mag = Math.hypot(...vec2), rate = Math.round(mag * max);
-    $('roMotors').textContent = rate ? `rate ${rate} → AZM ${vec2[0] > 0.15 ? '+' : vec2[0] < -0.15 ? '−' : '0'} ALT ${vec2[1] > 0.15 ? '+' : vec2[1] < -0.15 ? '−' : '0'}` : 'idle';
+    const ways = [vec2[1] > 0.15 ? 'up' : vec2[1] < -0.15 ? 'down' : '', vec2[0] > 0.15 ? 'right' : vec2[0] < -0.15 ? 'left' : ''];
+    $('roMotors').textContent = rate ? `moving ${ways.filter(Boolean).join(' and ')} (speed ${rate})` : 'idle';
     const degPerFrame = [0, 0.0005, 0.001, 0.003, 0.01, 0.03, 0.08, 0.15, 0.3, 0.5][rate] * 4;
     state.scope.az = (state.scope.az + vec2[0] * degPerFrame + 360) % 360;
     // can't go below the lowest height; if it's already lower, it can only go up
@@ -798,7 +844,7 @@ const ALIGN_STEPS = [
     <div class="dim small" style="margin:6px 2px">…or somewhere new:</div>
     <div class="choice"><button>📡 Use this device's location</button><button>🔢 Type a ZIP code</button><button>🗺️ Pick on a map</button></div>
     <div class="mapbox">[ map / ZIP entry appears here when "somewhere new" is picked ]</div>
-    <p>🕘 Time from this device: <b>Sat 26 Dec 2026, 9:00 PM EST</b> ✓</p>` },
+    <p>🕙 Time from this device: <b>Sat 26 Dec 2026, 10:00 PM EST</b> ✓</p>` },
   { t: 'Set up', html: () => `
     <h2>Set up the telescope 🔭</h2>
     <div class="illus">🧭 ➡ 🔭</div>
@@ -812,15 +858,15 @@ const ALIGN_STEPS = [
     <p class="dim">Grown-up tip: Polaris (the North Star) is straight north. The phone compass helps, but stay away from metal.</p>` },
   { t: 'Star 1', html: () => `
     <h2>First alignment star ⭐</h2>
-    <p>We picked a bright one that is easy to find: <b>Capella</b> (high in the east, very bright, yellow).</p>
-    <div class="choice"><button class="on">Capella<br><small class="dim">bright · NE · 50° up</small></button><button>Jupiter<br><small class="dim">brightest · E · 35° up</small></button><button>Sirius<br><small class="dim">bright · SE · 18° up</small></button></div>
+    <p>We picked a bright one that is easy to find: <b>Sirius</b> (in the south-east, the brightest star in the night sky, white).</p>
+    <div class="choice"><button class="on">Sirius<br><small class="dim">brightest · SE · 24° up</small></button><button>Saturn<br><small class="dim">bright · W · 25° up</small></button><button>Aldebaran<br><small class="dim">bright · S · 66° up</small></button></div>
     <ol><li>Press <b>Go there</b>. The telescope moves close to the star.</li>
     <li>Look through the <b>red dot finder</b>. Use the joystick to put the star on the red dot.</li>
     <li>Look in the <b>eyepiece (21 mm)</b> and nudge it to the middle.</li></ol>
     <div class="row gap"><button class="big go" style="padding:10px 16px">Go there 🚀</button><button class="secondary">🕹️ Show joystick</button><button class="big secondary" style="padding:10px 16px">✅ It's in the middle!</button></div>` },
   { t: 'Star 2', html: () => `
     <h2>Second star (makes it more accurate) ✨</h2>
-    <p>Now let's do one more, far away from the first: <b>Sirius</b> in the south-east.</p>
+    <p>Now let's do one more, far away from the first: <b>Saturn</b> in the west.</p>
     <p class="dim">You can skip this — one star is enough for the Moon and planets.</p>
     <div class="row gap"><button class="big go" style="padding:10px 16px">Go there 🚀</button><button class="big secondary" style="padding:10px 16px">✅ It's in the middle!</button><button class="secondary">Skip</button></div>` },
   { t: 'Done', html: () => `
@@ -852,7 +898,7 @@ function openConnect() {
     </div>
     <ol class="checklist" style="font-size:15px;line-height:1.8">
       <li>Plug the cable into the telescope's hand-control socket and the computer. ✅ <span class="dim">adapter found (remembered from last time)</span></li>
-      <li>Turn on the telescope power. ✅ <span class="dim">motors answered: AZM v4.21, ALT v4.21</span></li>
+      <li>Turn on the telescope power. ✅ <span class="dim">both motors answered (v4.21)</span></li>
     </ol>
     <p class="dim">First time only: the browser asks which device to use — pick <b>FT232R USB UART</b>. After that it reconnects automatically.</p>
     <div class="row gap"><button class="big go" style="padding:10px 16px" data-close>Connected ✓</button><button class="secondary">Choose a different adapter…</button></div>`);
@@ -875,7 +921,11 @@ function pendingChanges() {
   });
 }
 function refreshSaveBar() {
-  document.querySelectorAll('.ep-item').forEach((row) => { const cb = row.querySelector('input'); if (cb) row.classList.toggle('removed', !cb.checked); });
+  document.querySelectorAll('.ep-item').forEach((row) => {
+    const cb = row.querySelector('input'), b = row.querySelector('.rm'); if (!cb) return;
+    row.classList.toggle('removed', !cb.checked);
+    b.textContent = cb.checked ? '✕' : '↺'; b.title = cb.checked ? 'Remove this eyepiece' : 'Keep this eyepiece';
+  });
   const ch = pendingChanges(), n = ch.length;
   if (!n) confirming = false;
   $('panel-setup').classList.toggle('confirming', confirming);
@@ -894,7 +944,6 @@ settingEls.forEach((el) => { el.addEventListener('change', refreshSaveBar); el.a
 document.querySelectorAll('.ep-item .rm').forEach((b) => b.onclick = () => {
   const cb = b.closest('.ep-item').querySelector('input');
   cb.checked = !cb.checked;
-  b.textContent = cb.checked ? '✕' : '↺'; b.title = cb.checked ? 'Remove this eyepiece' : 'Keep this eyepiece';
   refreshSaveBar();
 });
 function revertSettings() {
@@ -902,7 +951,6 @@ function revertSettings() {
     const v = savedSettings[el.dataset.setting];
     if (el.type === 'checkbox') el.checked = v === 'on'; else el.value = v;
   }
-  document.querySelectorAll('.ep-item .rm').forEach((b) => { b.textContent = '✕'; b.title = 'Remove this eyepiece'; });
   refreshSaveBar();
 }
 $('btnUndoSettings').onclick = () => { if (confirming) { confirming = false; refreshSaveBar(); } else revertSettings(); };
@@ -916,6 +964,7 @@ $('btnSaveSettings').onclick = () => {
 function applySettings() {
   skySetting = savedSettings['Sky darkness'];
   state.showLines = savedSettings['Constellation lines'] === 'on';
+  state.showNames = savedSettings['Names'] === 'on';
   if (!epChoices().some((c) => c.f === state.ep.f) && epChoices().length) state.ep.f = epChoices().at(-1).f;
   renderLeft(); renderInfo(); renderEpButton(); draw();
 }

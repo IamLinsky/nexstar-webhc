@@ -13,6 +13,7 @@
   <!-- ============================== TOP TOOLBAR ============================== -->
   <header id="toolbar" class="glass">
     <div class="brand">🔭 <b>[App name]</b><span class="mock-tag">MOCKUP</span></div>
+    <button id="btnFind" class="chip" title="Find something to look at" aria-label="Find something to look at" aria-controls="left" aria-expanded="false">🔍 <b>Find</b></button>
 
     <div class="tb-scroll">
     <button class="chip ok" data-open="connect" title="Telescope connection">
@@ -37,7 +38,7 @@
 
     </div>
 
-    <button class="chip" data-open="where" title="Location and time">📍 <span class="loc">Philadelphia · </span><span id="clock">9:00 PM</span></button>
+    <button class="chip" data-open="where" title="Location and time">📍 <span class="loc">Philadelphia · </span><span id="clock">10:00 PM</span></button>
     <button id="btnNight" class="icon" title="Night vision (red) mode">🌙</button>
     <button id="btnEstop" class="estop" title="Stop the telescope now (Space)">STOP</button>
   </header>
@@ -46,6 +47,7 @@
   <aside id="left" class="glass">
     <div class="search">
       <input id="search" type="search" placeholder="🔍 Find a star, planet, galaxy…" />
+      <button id="btnLeftClose" class="icon" title="Close" aria-label="Close">✕</button>
     </div>
     <div class="filters">
       <button class="fchip on" data-f="all">All</button>
@@ -61,6 +63,9 @@
     <h3>Everything else <small id="listCount"></small></h3>
     <ul id="objlist" class="list"></ul>
   </aside>
+
+  <!-- phones: catches taps beside the open drawer -->
+  <div id="leftShade"></div>
 
   <!-- ============================== RIGHT: PANELS ============================== -->
   <aside id="right" class="glass">
@@ -100,6 +105,7 @@
         <button id="btnGoto" class="big go">Go to it! 🚀</button>
       </div>
       <a class="more" href="#" onclick="return false">Read more on Wikipedia ↗</a>
+      <details class="grownup"><summary>Grown-up details</summary><div id="infoExact"></div></details>
     </section>
 
     <!-- CONTROL -->
@@ -126,9 +132,10 @@
         <button id="btnTrackSpot" class="secondary">📌 Track this spot</button>
       </div>
       <div class="readout">
-        <div><span class="dim">Pointing</span> <b id="roAltAz">Alt 32.4° · Az 151.0°</b></div>
+        <div><span class="dim">Pointing</span> <b id="roPointing">42° up · SE</b></div>
         <div><span class="dim">Motors</span> <b id="roMotors">idle</b></div>
       </div>
+      <details class="grownup"><summary>Grown-up details</summary><div id="roExact"></div></details>
     </section>
 
     <!-- SETUP -->
@@ -157,7 +164,7 @@
         <label class="row"><input type="checkbox" checked data-setting="Constellation lines" /> Constellation lines</label>
         <label class="row"><input type="checkbox" checked data-setting="Names" /> Names</label>
         <label class="stack">How dark is your sky?
-          <select data-setting="Sky darkness" id="setSky"><option value="auto">Automatic from location (city, Bortle 7)</option><option value="city">City</option><option value="suburb">Suburbs</option><option value="country">Countryside</option><option value="dark">Very dark (no lights for miles)</option></select>
+          <select data-setting="Sky darkness" id="setSky"><option value="auto">Automatic from location (city)</option><option value="city">City</option><option value="suburb">Suburbs</option><option value="country">Countryside</option><option value="dark">Very dark (no lights for miles)</option></select>
         </label>
       </fieldset>
       <fieldset>
@@ -184,7 +191,7 @@
     <button id="btnCenterScope" title="Center on telescope">🔭</button>
   </div>
   <div id="compass" class="glass"><span id="compassTxt">Looking SE · 30° up</span></div>
-  <div id="statusbar" class="glass dim">Mock data · positions approximate · 26 Dec 2026, 9:00 PM, 40.0°N 75.2°W</div>
+  <div id="statusbar" class="glass dim">Mock data · positions approximate · 26 Dec 2026, 10:00 PM, 40.0°N 75.2°W</div>
 
   <!-- dropdown menus (positioned under their toolbar button) -->
   <div id="epMenu" class="menu glass-solid hidden"></div>
