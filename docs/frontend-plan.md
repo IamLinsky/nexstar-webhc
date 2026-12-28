@@ -286,7 +286,8 @@ the browser's **Gamepad API**, with no driver or install.
 - Follow modes:
   - **Free:** drag or pinch to explore; any drag switches to Free (a press that moves less than
     12 px is still a tap).
-  - **Telescope:** map centred on the reticle.
+  - **Telescope:** map centred on the reticle. In the other modes the 🔭 map button is a wide **Back to
+    the telescope**, which also puts the zoom back to the starting view.
   - **Device:** the map follows the phone or tablet held up to the sky (orientation sensors);
     needs the iOS permission tap.
 - Time "now" by default. A grown-up time slider ("what's up at 10 pm?") comes later.

@@ -187,8 +187,9 @@ function seeing(o) {
 const tooFaint = (o) => seeing(o).loss > 0.6;
 
 // ---------------------------------------------------------------- view state
+const START_FOV = 60;
 const state = {
-  az: 165, alt: 30, fov: 60, // map center & field (deg)
+  az: 165, alt: 30, fov: START_FOV, // map center & field (deg)
   follow: 'scope',
   scope: { az: 0, alt: 0 },
   sel: OBJECTS.find((o) => o.id === 'm42'),
@@ -473,7 +474,7 @@ function flyTo(getTarget, { fov, ms = 900, then } = {}) {
 }
 const stopFly = () => { if (viewAnim) viewAnim.stop = true; viewAnim = null; };
 document.querySelectorAll('[data-zoom]').forEach((b) => b.onclick = () => setFov(state.fov * (b.dataset.zoom === 'in' ? 1 / 1.4 : 1.4)));
-$('btnCenterScope').onclick = () => setFollow('scope');
+$('btnCenterScope').onclick = () => setFollow('scope', { fov: START_FOV }); // also undoes the zoom
 
 function pick(x, y) {
   let best = null, bd = 28;
@@ -490,14 +491,15 @@ function pick(x, y) {
 }
 
 // ---------------------------------------------------------------- follow modes
-function setFollow(mode, { instant = false } = {}) {
+function setFollow(mode, { instant = false, fov } = {}) {
   const was = state.follow;
   if (mode !== 'scope') stopFly();
   state.follow = mode;
   document.querySelectorAll('[data-follow]').forEach((b) => b.classList.toggle('on', b.dataset.follow === mode));
-  if (mode === 'scope' && was !== 'scope') {
+  $('mapctl').classList.toggle('away', mode !== 'scope');
+  if (mode === 'scope' && (was !== 'scope' || fov)) {
     if (instant) { state.az = state.scope.az; state.alt = state.scope.alt; draw(); }
-    else { state.follow = 'flying'; flyTo(() => state.scope, { then: () => { if (state.follow === 'flying') state.follow = 'scope'; } }); }
+    else { state.follow = 'flying'; flyTo(() => state.scope, { fov, then: () => { if (state.follow === 'flying') state.follow = 'scope'; } }); }
   }
   if (mode === 'free') draw();
   if (mode === 'device') toast('Real app: map follows the tablet/phone orientation (compass + tilt). Hold it up to the sky!');

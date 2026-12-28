@@ -162,8 +162,13 @@ legend { color: var(--accent); font-size: 13px; padding: 0 4px; }
 #mapctl { position: fixed; right: calc(var(--right-w) + 18px); bottom: 14px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; padding: 4px; gap: 2px; z-index: 4; }
 #mapctl button { width: 44px; height: 44px; font-size: 20px; border-radius: 10px; }
 #mapctl button:hover { background: rgba(255,255,255,.1); }
+/* While the map isn't following the telescope, the way back is a wide, labelled button along the bottom. */
+#btnCenterScope .lbl { display: none; }
+#mapctl.away { padding-bottom: 68px; }
+#mapctl.away #btnCenterScope { position: absolute; right: 4px; bottom: 4px; width: auto; height: 60px; padding: 0 16px; font-size: 16px; font-weight: 700; white-space: nowrap; background: var(--accent); color: #1a1200; }
+#mapctl.away .lbl { display: inline; }
 .fovread { font-size: 11px; color: var(--dim); }
-#compass { position: fixed; left: calc((var(--left-w) - var(--right-w)) / 2 + 50%); transform: translateX(-50%); bottom: 14px; padding: 6px 14px; border-radius: 999px; font-size: 13px; z-index: 4; }
+#compass { position: fixed; left: calc((var(--left-w) - var(--right-w)) / 2 + 50%); transform: translateX(-50%); bottom: 14px; padding: 6px 14px; border-radius: 999px; font-size: 13px; z-index: 3; }
 #statusbar { position: fixed; left: calc(var(--left-w) + 18px); top: calc(var(--top-h) + 16px); padding: 4px 10px; border-radius: 8px; font-size: 11px; z-index: 4; }
 
 /* overlays */
@@ -189,14 +194,14 @@ body.modal-open #toolbar > :not(#btnNight) { opacity: .35; pointer-events: none;
 .mapbox { height: 160px; border-radius: 12px; background: repeating-linear-gradient(45deg, #1b2a3a, #1b2a3a 10px, #182433 10px, #182433 20px); display: grid; place-items: center; color: var(--dim); border: 1px solid var(--line); }
 .checklist { line-height: 2; font-size: 16px; }
 /* bottom of the map area (above the compass), so it never covers toolbar menus */
-.toast { position: fixed; bottom: 60px; left: calc((var(--left-w) - var(--right-w)) / 2 + 50%); transform: translateX(-50%); max-width: min(560px, calc(100vw - var(--left-w) - var(--right-w) - 40px)); text-align: center; background: var(--glass-solid); border: 1px solid var(--accent); padding: 10px 18px; border-radius: 12px; z-index: 60; }
+.toast { position: fixed; bottom: 88px; left: calc((var(--left-w) - var(--right-w)) / 2 + 50%); transform: translateX(-50%); max-width: min(560px, calc(100vw - var(--left-w) - var(--right-w) - 40px)); text-align: center; background: var(--glass-solid); border: 1px solid var(--accent); padding: 10px 18px; border-radius: 12px; z-index: 60; }
 
 /* after a STOP: sits at the bottom of the map until used or closed; toasts go above it */
-#resume { position: fixed; bottom: 60px; left: calc((var(--left-w) - var(--right-w)) / 2 + 50%); transform: translateX(-50%); width: min(420px, calc(100vw - var(--left-w) - var(--right-w) - 150px)); min-width: 230px; display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 16px; z-index: 4; }
+#resume { position: fixed; bottom: 88px; left: calc((var(--left-w) - var(--right-w)) / 2 + 50%); transform: translateX(-50%); width: min(420px, calc(100vw - var(--left-w) - var(--right-w) - 150px)); min-width: 230px; display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 16px; z-index: 4; }
 #btnResume { flex: 1; min-width: 0; min-height: 76px; padding: 6px 10px; display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 19px; line-height: 1.2; }
 #resumeIcon { font-size: 40px; line-height: 1; }
 #btnResumeClose { width: 44px; height: 44px; flex-shrink: 0; }
-#resume:not(.hidden) ~ .toast { bottom: 166px; }
+#resume:not(.hidden) ~ .toast { bottom: 194px; }
 
 /* ---------- night vision: tint EVERYTHING red, incl. emoji and canvas ---------- */
 body.night::after { content: ""; position: fixed; inset: 0; background: #ff0000; mix-blend-mode: multiply; pointer-events: none; z-index: 1000; }
@@ -221,8 +226,9 @@ body.night .go:not(:disabled) { background: rgba(255,255,255,.08); color: #fff; 
   #mapctl { right: 14px; bottom: calc(46vh + 20px); }
   #compass, #statusbar { display: none; }
   .toast { left: 50%; bottom: calc(46vh + 20px); max-width: calc(100vw - 100px); }
-  #resume { left: 8px; right: 76px; width: auto; transform: none; bottom: calc(46vh + 20px); }
-  #resume:not(.hidden) ~ .toast { top: calc(var(--top-h) + 16px); bottom: auto; width: max-content; max-width: calc(100vw - 16px); }
+  #mapctl.away ~ .toast { bottom: calc(46vh + 96px); }
+  #resume { left: 8px; right: 76px; width: auto; transform: none; bottom: calc(46vh + 96px); }
+  #resume:not(.hidden) ~ .toast { top: calc(var(--top-h) + 16px); bottom: auto; width: max-content; max-width: calc(100vw - 16px); padding: 9px; }
   #toolbar { overflow-x: auto; }
 }
 /* Phones and upright tablets: the left list is a drawer, opened by the toolbar's Find button. A phone held
@@ -249,6 +255,7 @@ body.night .go:not(:disabled) { background: rgba(255,255,255,.08); color: #fff; 
 @media (max-width: 480px) {
   :root { --stop-w: 100px; }
   #btnFind b { display: none; }
+  #btnResume { gap: 8px; font-size: 16px; }
   /* No room for a middle section: the whole toolbar scrolls beside STOP, with the night button first. */
   #toolbar { scrollbar-width: none; }
   #toolbar > .tb-scroll { flex: none; }
