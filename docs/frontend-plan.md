@@ -191,7 +191,8 @@ Pointing model:
 3. **3 s or 5 s countdown overlay**, with spoken numbers (Speech Synthesis; the toolbar's sound
    button 🔊 turns the voice off). Cancel or STOP.
 4. Slew: GOTO_FAST to near the target, then GOTO_SLOW for the final approach (Wayne found fast
-   lands ~0.02° short). Poll SLEW_DONE. The map follows the reticle.
+   lands ~0.02° short). Poll SLEW_DONE. The map follows the reticle. A card shows a rocket on its way to
+   the object's picture, the seconds left, and "Hands off, it's moving!"
 5. On arrival: "Arrived! Look in the eyepiece 👀". Tracking starts automatically.
 6. **Point telescope here** (tracking chip menu). When the map is moved off the telescope, a
    grey eyepiece circle marks the map centre; the red one stays on the telescope. It snaps to a

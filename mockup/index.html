@@ -233,6 +233,12 @@
   <!-- The alignment wizard's target steps: beside the map, so that map, joystick and STOP stay usable -->
   <aside id="alignCard" class="glass-solid hidden"></aside>
 
+  <!-- While a go-to runs: how far it is, and how long it still takes -->
+  <div id="moveCard" class="glass-solid hidden">
+    <div class="mv-road"><div class="mv-track"><span id="mvRocket">🚀</span></div><span id="mvIcon"></span></div>
+    <div class="mv-text"><b id="mvSecs"></b><div><div id="mvTo" class="dim"></div><b>Hands off, it's moving!</b></div></div>
+  </div>
+
   <!-- After a STOP: one big way back to what the telescope was doing -->
   <div id="resume" class="glass-solid hidden">
     <button id="btnResume" class="big go"><span id="resumeIcon"></span> <span id="resumeText"></span></button>

@@ -874,28 +874,45 @@ $('cdCancel').onclick = () => { cancelCountdown('Go-to cancelled.'); hush(); };
 function cancelSlew() {
   if (state.slewing) state.slewing.cancel = true;
   state.slewing = null;
+  showMove(null);
 }
+// The card with the rocket. s: the go-to in progress, or null.
+function showMove(s, done = 0) {
+  $('moveCard').classList.toggle('hidden', !s);
+  document.body.classList.toggle('moving', !!s);
+  if (!s) return;
+  $('mvIcon').textContent = s.to.icon ?? '📌';
+  $('mvTo').textContent = `seconds to ${inText(s.to)}`;
+  $('mvSecs').textContent = Math.ceil((1 - done) * s.secs);
+  $('moveCard').style.setProperty('--done', `${done * 100}%`);
+}
+// About what the real mount does on a fast go-to (docs/aux-protocol.md; measured on one axis only).
+const SLEW_SPEED = 2.7; // degrees per second, on each axis
 function slewTo(o) {
   cancelSlew(); // a new go-to replaces the one in progress…
   releaseStick(); // …and takes over from the stick
   const from = { ...state.scope };
-  let daz = ((o.az - from.az + 540) % 360) - 180;
+  const daz = ((o.az - from.az + 540) % 360) - 180;
   const dalt = o.alt - from.alt;
-  const dist = Math.hypot(daz, dalt), dur = Math.max(800, dist / 25 * 1000); // mock: 25°/s (real GT ~3-4°/s)
+  // both axes run at once, so the longer way decides how long it takes
+  const dur = Math.max(800, Math.max(Math.abs(daz), Math.abs(dalt)) / SLEW_SPEED * 1000);
   const t0 = performance.now();
-  state.slewing = { cancel: false, to: o };
+  state.slewing = { cancel: false, to: o, secs: dur / 1000 };
   const s = state.slewing;
   setTracking(null); $('trackName').textContent = o.name; $('roMotors').textContent = 'slewing…';
   speak('It\'s moving. Hands behind your back.');
   (function step(t) {
     if (s.cancel) return;
-    const k = Math.min(1, (t - t0) / dur), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
-    state.scope = { az: (from.az + daz * e + 360) % 360, alt: from.alt + dalt * e };
+    // t can be a little before t0 in the first frame
+    const k = Math.max(0, Math.min(1, (t - t0) / dur)), gone = k * dur / 1000 * SLEW_SPEED;
+    const turned = (d) => (k === 1 ? d : Math.sign(d) * Math.min(Math.abs(d), gone)); // each axis stops when it is there
+    state.scope = { az: (from.az + turned(daz) + 360) % 360, alt: from.alt + turned(dalt) };
+    showMove(s, k);
     if (state.follow === 'scope') { state.az = state.scope.az; state.alt = state.scope.alt; }
     draw();
     if (k < 1) requestAnimationFrame(step);
     else {
-      state.slewing = null; setTracking(o); draw();
+      cancelSlew(); setTracking(o); draw();
       if (alignOpen() && o === align.target) return toast(`Nearly there! Look for ${inText(o)} through the red-dot finder.`);
       toast(`Arrived at ${o.name}! Look in the eyepiece 👀`);
       speak(`We're here! Look in the little eyepiece. Don't touch, just look.`);
@@ -993,7 +1010,7 @@ const releaseStick = (() => {
     move(e); loop();
   });
   joy.addEventListener('pointermove', (e) => { if (e.pointerId === active) move(e); });
-  const release = () => { active = null; vec2 = [0, 0]; setKnob(0, 0); cancelAnimationFrame(raf); $('roMotors').textContent = 'idle'; };
+  const release = () => { if (active !== null) setTracking(null); active = null; vec2 = [0, 0]; setKnob(0, 0); cancelAnimationFrame(raf); $('roMotors').textContent = 'idle'; };
   const end = (e) => { if (e.pointerId === active) release(); };
   joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
   const lostSight = () => { if (active !== null) release(); };
@@ -1011,6 +1028,7 @@ const releaseStick = (() => {
     const mag = Math.hypot(...vec2), rate = Math.round(mag * max);
     setTracking(null); // before the motors line below, which it also writes
     const ways = [vec2[1] > 0.15 ? 'up' : vec2[1] < -0.15 ? 'down' : '', vec2[0] > 0.15 ? 'right' : vec2[0] < -0.15 ? 'left' : ''];
+    if (rate) { $('trackChip').classList.remove('off'); $('trackVerb').textContent = 'Moving'; $('trackName').textContent = 'by hand'; }
     $('roMotors').textContent = rate ? `moving ${ways.filter(Boolean).join(' and ')} (speed ${rate})` : 'idle';
     const degPerFrame = [0, 0.0005, 0.001, 0.003, 0.01, 0.03, 0.08, 0.15, 0.3, 0.5][rate] * 4;
     state.scope.az = (state.scope.az + vec2[0] * degPerFrame + 360) % 360;

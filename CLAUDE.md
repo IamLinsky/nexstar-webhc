@@ -107,7 +107,7 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
     alignment.
   - **Setup:** minimal. Changes are staged and **Save → Confirm / Cancel** applies them; eyepieces
     can be removed; sky darkness setting.
-- **Overlays:** go-to countdown with Cancel and STOP; a 5-step alignment wizard; connect dialog.
+- **Overlays:** go-to countdown with Cancel and STOP; a progress card while the telescope moves; a 5-step alignment wizard; connect dialog.
   Toasts appear at the bottom.
 - **Night mode:** a red multiply overlay over everything.
 - **Keyboard:** Space or Esc = STOP, whatever has the focus (except Space in a text box).
