@@ -58,58 +58,78 @@ const LINES = [
   ['Algenib', 'Alpheratz'], ['Dubhe', 'Merak'], ['Merak', 'Phecda'], ['Phecda', 'Megrez'], ['Megrez', 'Dubhe'],
   ['Megrez', 'Alioth'], ['Alioth', 'Mizar'], ['Mizar', 'Alkaid'], ['Mirfak', 'Algol'], ['Hamal', 'Sheratan'],
 ];
-// Catalog shown in list/tiles. size in arcmin.
+// Catalog shown in list/tiles. size in arcmin. say: at most 10 words, for a 5-year-old. fact: for a parent to read out.
 const OBJECTS = [
   { id: 'moon', name: 'The Moon', type: 'moon', icon: '🌖', ra: 9.45, dec: 15, mag: -11.7, size: 31, wow: 10,
-    fact: 'The Moon is about 384,000 km away. Look for craters along the line between light and dark — that\'s where shadows are longest!',
+    say: 'The Moon has round holes called craters. Find one!',
+    fact: 'The Moon goes around the Earth, about 384,000 km away. Look for craters along the line between light and dark: that\'s where the shadows are longest!',
     stats: { Distance: '384,400 km', Size: '3,474 km across', Phase: 'Waning gibbous (87%)' } },
   { id: 'jupiter', name: 'Jupiter', type: 'planet', icon: '🟠', ra: 9.95, dec: 13.5, mag: -2.4, size: 0.75, wow: 9,
-    fact: 'Jupiter is so big that 1,300 Earths could fit inside! Look for 4 tiny dots in a line next to it — those are its biggest moons.',
-    stats: { Distance: '700 million km', Size: '11× Earth', Moons: '95 known' } },
+    say: 'Jupiter is a giant! Can you spot its tiny moons?',
+    fact: 'Jupiter is the biggest planet: more than 1,000 Earths would fit inside! It has lots of moons. Up to four of them show as tiny dots in a line.',
+    stats: { Distance: '700 million km', Size: '11× Earth', Moons: 'lots' } },
   { id: 'saturn', name: 'Saturn', type: 'planet', icon: '🪐', ra: 0.57, dec: 1.0, mag: 0.7, size: 0.3, wow: 10,
-    fact: 'Saturn\'s rings are made of billions of chunks of ice and rock. Saturn is so light it would float in a (very big) bathtub!',
-    stats: { Distance: '1.4 billion km', Size: '9× Earth', Rings: '280,000 km wide' } },
+    say: 'Saturn has rings! Can you see them?',
+    fact: 'Saturn\'s rings are made of countless pieces of ice, with a little rock. Saturn is so light for its size that it would float in a (very, very big) bathtub!',
+    stats: { Distance: '1.4 billion km', Size: '9× Earth', Rings: 'about 270,000 km wide' } },
   { id: 'uranus', name: 'Uranus', type: 'planet', icon: '🔵', ra: 4.03, dec: 20.5, mag: 5.6, size: 0.06, wow: 4,
+    say: 'Uranus looks like a tiny blue-green dot.',
     fact: 'Uranus rolls around the Sun on its side. In the telescope it looks like a tiny blue-green dot.',
     stats: { Distance: '2.8 billion km', Size: '4× Earth', Year: '84 Earth years' } },
   { id: 'venus', name: 'Venus', type: 'planet', icon: '⚪', ra: 15.15, dec: -14.2, mag: -4.6, size: 0.4, wow: 7,
+    say: 'Venus looks like a tiny, very bright Moon.',
     fact: 'Venus is the hottest planet — hotter than an oven. It shows phases like the Moon.',
     stats: { Distance: '92 million km', Size: 'about Earth', Rises: '3:33 AM' } },
   { id: 'm42', lp: 0.35, name: 'Orion Nebula', type: 'nebula', icon: '☁️', ra: 5.588, dec: -5.39, mag: 4.0, size: 65, cat: 'M42', con: 'Orion', wow: 9,
+    say: 'See the soft cloud? Baby stars are born inside it.',
     fact: 'A giant cloud of gas where new stars are being born right now! The light you see left it about 1,300 years ago.',
     stats: { Distance: '1,344 light years', Size: '24 light years', Brightness: 'easy' } },
   { id: 'm45', lp: 0.15, name: 'Pleiades', type: 'cluster', icon: '✨', ra: 3.79, dec: 24.1, mag: 1.6, size: 110, cat: 'M45', con: 'Taurus', wow: 9,
-    fact: 'Also called the Seven Sisters. These young blue stars were born together about 100 million years ago — after the dinosaurs appeared!',
+    say: 'Look, a little family of sparkly blue stars!',
+    fact: 'Also called the Seven Sisters. These blue stars were born together, and they are young for stars: they were born when dinosaurs were alive.',
     stats: { Distance: '444 light years', Stars: 'over 1,000', Brightness: 'very easy' } },
   { id: 'm31', lp: 0.75, name: 'Andromeda Galaxy', type: 'galaxy', icon: '🌀', ra: 0.712, dec: 41.27, mag: 3.4, size: 178, cat: 'M31', con: 'Andromeda', wow: 8,
-    fact: 'The farthest thing you can see with just your eyes! It\'s a whole galaxy of a trillion stars, 2.5 million light years away.',
+    say: 'That soft smudge is lots and lots of stars!',
+    fact: 'A whole galaxy, with about a trillion stars, 2.5 million light years away. Where the sky is really dark, it is the farthest thing most people can see with just their eyes.',
     stats: { Distance: '2.5 million ly', Stars: '~1 trillion', Brightness: 'easy (fuzzy)' } },
   { id: 'm44', lp: 0.3, name: 'Beehive Cluster', type: 'cluster', icon: '🐝', ra: 8.67, dec: 19.67, mag: 3.7, size: 95, cat: 'M44', con: 'Cancer', wow: 6,
+    say: 'Lots of stars, like bees buzzing around a hive!',
     fact: 'A swarm of stars that looks like bees around a hive. Ancient people saw it as a little cloud.',
-    stats: { Distance: '577 light years', Stars: '~1,000', Brightness: 'easy' } },
+    stats: { Distance: 'about 600 light years', Stars: '~1,000', Brightness: 'easy' } },
   { id: 'dbl', lp: 0.3, name: 'Double Cluster', type: 'cluster', icon: '👯', ra: 2.33, dec: 57.13, mag: 3.7, size: 60, cat: 'NGC 869/884', con: 'Perseus', wow: 7,
+    say: 'Two piles of sparkly stars, side by side!',
     fact: 'Two star clusters side by side, like twin sparkly treasure piles.',
     stats: { Distance: '7,500 light years', Stars: 'hundreds', Brightness: 'easy' } },
   { id: 'm35', lp: 0.45, name: 'M35', type: 'cluster', icon: '✨', ra: 6.15, dec: 24.33, mag: 5.1, size: 28, cat: 'M35', con: 'Gemini', wow: 5,
-    fact: 'A rich cluster at the feet of the Gemini twins.', stats: { Distance: '2,800 ly', Stars: '~400' } },
+    say: 'So many tiny stars, all close together!',
+    fact: 'A rich cluster of stars near the feet of the Gemini twins.', stats: { Distance: '2,800 ly', Stars: '~400' } },
   { id: 'm1', lp: 0.95, name: 'Crab Nebula', type: 'nebula', icon: '🦀', ra: 5.575, dec: 22.01, mag: 8.4, size: 6, cat: 'M1', con: 'Taurus', wow: 3,
-    fact: 'The leftovers of a star that exploded in the year 1054. Faint — a challenge!', stats: { Distance: '6,500 ly', Brightness: 'hard' } },
+    say: 'A puffy cloud, left behind by an old star.',
+    fact: 'What is left of a star that exploded long, long ago. People on Earth saw the explosion in the year 1054, even in the daytime. It is faint: a challenge!', stats: { Distance: '6,500 ly', Brightness: 'hard' } },
   { id: 'm81', lp: 0.9, name: 'Bode\'s Galaxy', type: 'galaxy', icon: '🌀', ra: 9.93, dec: 69.07, mag: 6.9, size: 26, cat: 'M81', con: 'Ursa Major', wow: 4,
+    say: 'A faraway swirl of stars. It looks like a smudge.',
     fact: 'A spiral galaxy near the Big Dipper, 12 million light years away.', stats: { Distance: '12 million ly', Brightness: 'medium' } },
   { id: 'sirius', name: 'Sirius', type: 'star', icon: '⭐', ra: 6.752, dec: -16.716, mag: -1.46, size: 0, wow: 7,
+    say: 'The brightest star of the night! See it twinkle?',
     fact: 'The brightest star in the night sky! It twinkles in many colours when it\'s low.', stats: { Distance: '8.6 light years', Size: '1.7× Sun' } },
   { id: 'betelgeuse', name: 'Betelgeuse', type: 'star', icon: '🔴', ra: 5.919, dec: 7.407, mag: 0.5, size: 0, wow: 6,
-    fact: 'A red supergiant. If it replaced our Sun it would swallow Mars! One day it will explode.', stats: { Distance: '550 light years', Size: '~700× Sun' } },
+    say: 'This star is orange, like a glowing pumpkin!',
+    fact: 'A red supergiant: a huge, old, orange-red star, hundreds of times wider than the Sun. It is very, very far away.', stats: { Distance: 'about 550 light years', Size: 'hundreds of Suns wide' } },
   { id: 'capella', name: 'Capella', type: 'star', icon: '🟡', ra: 5.278, dec: 45.998, mag: 0.08, size: 0, wow: 4,
-    fact: 'Actually four stars pretending to be one!', stats: { Distance: '43 light years' } },
+    say: 'A bright, golden star, like a tiny lamp!',
+    fact: 'It looks like one star, but it is really four, much too close together to see one by one.', stats: { Distance: '43 light years' } },
   { id: 'rigel', name: 'Rigel', type: 'star', icon: '🔷', ra: 5.242, dec: -8.202, mag: 0.13, size: 0, wow: 4,
-    fact: 'A blue supergiant at Orion\'s knee, 120,000 times brighter than the Sun.', stats: { Distance: '860 light years' } },
+    say: 'A bright, blue-white star. It is Orion\'s foot!',
+    fact: 'A giant blue-white star that marks Orion\'s foot. It shines tens of thousands of times brighter than the Sun, but it is very far away.', stats: { Distance: '860 light years' } },
   { id: 'polaris', name: 'Polaris', type: 'star', icon: '🧭', ra: 2.53, dec: 89.264, mag: 1.98, size: 0, wow: 5,
-    fact: 'The North Star. It barely moves all night because Earth\'s axis points right at it.', stats: { Distance: '430 light years' } },
+    say: 'This star stays still. The others go around it!',
+    fact: 'The North Star. It hardly moves all night, because it is almost straight above the Earth\'s North Pole.', stats: { Distance: '430 light years' } },
   { id: 'vega', name: 'Vega', type: 'star', icon: '💎', ra: 18.616, dec: 38.78, mag: 0.03, size: 0, wow: 3,
-    fact: 'In 12,000 years Vega will be the North Star!', stats: { Distance: '25 light years', Rises: '3:20 AM' } },
+    say: 'A bright, blue-white star, like a sparkly diamond!',
+    fact: 'The Earth wobbles very slowly, like a spinning top. In about 12,000 years, Vega will take a turn as the North Star!', stats: { Distance: '25 light years', Rises: '3:20 AM' } },
   { id: 'mizar', name: 'Mizar & Alcor', type: 'star', icon: '👀', ra: 13.399, dec: 54.93, mag: 2.2, size: 12, wow: 4,
-    fact: 'A famous double star in the Big Dipper\'s handle — an old eyesight test.', stats: { Distance: '83 light years' } },
+    say: 'Two stars close together. Can you see both?',
+    fact: 'A famous pair in the Big Dipper\'s handle. Long ago, people tested their eyes by trying to see both stars.', stats: { Distance: '83 light years' } },
 ];
 for (const o of OBJECTS) Object.assign(o, radecToAltAz(o.ra, o.dec));
 for (const o of OBJECTS) o.lp ??= 0; // 0 = not affected by city lights / moonlight (Moon, planets, stars)
@@ -574,8 +594,9 @@ function renderInfo() {
   $('infoIcon').textContent = o.icon;
   $('infoName').textContent = o.name;
   $('infoType').textContent = [LABEL[o.type], o.cat, o.con && `in ${o.con}`].filter(Boolean).join(' · ');
+  $('infoSay').textContent = o.say;
   $('infoFact').textContent = o.fact;
-  const stats = { ...o.stats, 'Height in sky': o.alt < 0 ? 'below horizon' : `${o.alt.toFixed(0)}°`, Brightness: o.stats.Brightness || brightnessWord(o.mag) };
+  const stats = { ...o.stats, 'Height in sky': o.alt < 0 ? 'below horizon' : `${o.alt.toFixed(0)}°`, Brightness: tooFaint(o) ? 'too faint tonight' : o.stats.Brightness || brightnessWord(o.mag) };
   $('infoStats').innerHTML = Object.entries(stats).map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
   const lv = skyLevel();
   $('infoExact').innerHTML = `${exactPos(o)}<br>Magnitude ${o.mag}<br>${lv.name}: Bortle class ${lv.bortle}`;
@@ -584,7 +605,7 @@ function renderInfo() {
   const sg = seeing(o);
   vis.textContent = reachable
     ? `${tooFaint(o) ? '⚠' : '✅'} Up now: ${visibilityText(o)}. ${sg.why ? sg.why + '.' : 'Good time to look!'}`
-    : o.alt < 0 ? `🌍 Below the horizon right now. (Real app: "rises at ${o.stats.Rises}")` : '⬇ Too low — trees and houses are in the way. Wait for it to rise higher.';
+    : o.alt < 0 ? `🌍 Below the horizon right now.${o.stats.Rises ? ` It comes up at ${o.stats.Rises}.` : ''}` : '⬇ Too low — trees and houses are in the way. Wait for it to rise higher.';
   // a reason not to go stays next to the button, where it can't scroll away
   $('goWhy').textContent = reachable ? '' : vis.textContent;
   $('goWhy').classList.toggle('hidden', reachable);

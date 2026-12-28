@@ -93,7 +93,8 @@ h3 small { text-transform: none; letter-spacing: 0; color: var(--dim); font-weig
 .panel.on { display: block; }
 .obj-head { display: flex; gap: 12px; align-items: center; }
 .obj-icon { font-size: 40px; width: 56px; height: 56px; display: grid; place-items: center; background: rgba(255,255,255,.06); border-radius: 14px; }
-.fact { font-size: 16px; line-height: 1.45; background: rgba(255,181,71,.08); border-left: 4px solid var(--accent); padding: 10px 12px; border-radius: 8px; }
+.say { margin: 12px 0 8px; font-size: 23px; font-weight: 700; line-height: 1.25; background: rgba(255,181,71,.08); border-left: 4px solid var(--accent); padding: 10px 12px; border-radius: 8px; }
+.fact { margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0; }
 .stat { background: rgba(255,255,255,.04); border-radius: 8px; padding: 6px 8px; }
 .stat .k { font-size: 11px; color: var(--dim); }

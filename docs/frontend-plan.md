@@ -103,7 +103,8 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
   washed-out objects greyed and labelled ("Too faint with tonight's sky", "Moon too close").
   Picking from the list or tiles **flies the map** to the object and switches to Free.
 - **Right:** tabbed panels.
-  - **Info:** kid fact, stats, a static **Best eyepiece** suggestion with a simulated view (and
+  - **Info:** one big sentence for the child (at most 10 words), a longer kid fact for the parent to
+    read out, stats, a static **Best eyepiece** suggestion with a simulated view (and
     "you have 21 mm in; change it in the 👁 menu"), visibility, **Go to it!** (pinned
     to the bottom of the panel, so it never scrolls away). Tracking starts by itself after every
     go-to, so there is no separate tracking button.
