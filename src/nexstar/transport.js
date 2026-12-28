@@ -1,12 +1,12 @@
 // AUX bus transport over Web Serial (FT232RL-style USB-UART + interface circuit).
 //
 // Bus handshake (see docs/aux-protocol.md):
-// 1. (optional) check BUSY is high (bus free) via CTS
-// 2. drive BUSY low (assert DTR or RTS; FT232 control outputs are active-low)
-// 3. send the frame on the shared DATA line
-// 4. our own bytes echo back on RX (TX and RX share one wire) — wait for the
-// echo so we know the frame is fully on the wire, then release BUSY
-// 5. the motor controller claims BUSY and sends its reply
+//   1. (optional) check BUSY is high (bus free) via CTS
+//   2. drive BUSY low (assert DTR or RTS; FT232 control outputs are active-low)
+//   3. send the frame on the shared DATA line
+//   4. our own bytes echo back on RX (TX and RX share one wire) — wait for the
+//      echo so we know the frame is fully on the wire, then release BUSY
+//   5. the motor controller claims BUSY and sends its reply
 //
 // Everything on the bus takes turns, except STOP: stop() goes ahead of all queued work, cuts
 // short the wait for a reply in progress, and cancels moves and go-tos that haven't been sent.
