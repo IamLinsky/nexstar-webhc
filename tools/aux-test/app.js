@@ -129,6 +129,8 @@ navigator.serial?.addEventListener('disconnect', async (e) => {
     setConnected(false);
   }
 });
+// The connection ended some other way. The bus has already logged it and dropped all queued work.
+bus.addEventListener('lost', () => setConnected(false));
 const hex4 = (v) => (v ?? 0).toString(16).padStart(4, '0').toUpperCase();
 
 async function updateSignals() {

@@ -15,8 +15,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Echoes every frame like the shared DATA wire, and answers for each axis unless it is `silent`.
 class FakePort {
-  constructor({ silent = [], replyMs = 15, echoMs = 5 } = {}) {
+  constructor({ silent = [], replyMs = 15, echoMs = 5, signalFaults = 0 } = {}) {
     this.silent = silent;
+    this.signalFaults = signalFaults; // how many setSignals() calls fail
+    this.isOpen = false;
+    this.closes = 0;
     this.sent = []; // { t, dst, cmd, data }
     this.busyUntil = 0;
     this.readable = new ReadableStream({ start: (c) => { this.rx = c; } });
@@ -32,9 +35,15 @@ class FakePort {
     });
   }
   receive(bytes) { try { this.rx.enqueue(Uint8Array.from(bytes)); } catch {} } // closed by then
-  async open() {}
-  async close() {}
-  async setSignals() {}
+  /** The stream fails. Like Web Serial, replace it if reading can go on, or else leave none. */
+  readError(message, { fatal }) {
+    const { rx } = this;
+    this.readable = fatal ? null : new ReadableStream({ start: (c) => { this.rx = c; } });
+    rx.error(new Error(message));
+  }
+  async open() { if (this.isOpen) throw new Error('already open'); this.isOpen = true; }
+  async close() { this.isOpen = false; this.closes++; }
+  async setSignals() { if (this.signalFaults) { this.signalFaults--; throw new Error('signals failed'); } }
   async getSignals() { return { clearToSend: performance.now() < this.busyUntil }; }
   stopsTo(dst) { return this.sent.filter((s) => s.dst === dst && s.cmd === MC.MOVE_POS && s.data[0] === 0); }
   movesTo(dst) { return this.sent.filter((s) => s.dst === dst && s.cmd === MC.MOVE_POS && s.data[0] > 0); }
@@ -232,6 +241,51 @@ await t('a frame behind noise is not lost when it arrives in two chunks 16 ms ap
   port.receive(reply.slice(4));
   await sleep(100);
   is([bus.stats.rx, bus.stats.junk, bus.stats.bad], [1, 2, 0]);
+});
+
+const watch = (bus) => { // what the bus tells the page
+  const seen = { lost: 0, errors: [] };
+  bus.addEventListener('lost', () => seen.lost++);
+  bus.addEventListener('log', (e) => { if (e.detail.kind === 'error') seen.errors.push(e.detail.text); });
+  return seen;
+};
+await t('open() that fails after the port opened closes it again', async () => {
+  const port = new FakePort({ signalFaults: 1 }), bus = new AuxBus();
+  const error = await bus.open(port).then(() => null, (e) => e.message);
+  is([error, bus.connected, port.isOpen, port.closes], ['signals failed', false, false, 1]);
+  await bus.open(port); // healthy now
+  is([bus.connected, !!(await bus.request(AZM, MC.GET_POSITION))], [true, true]);
+});
+await t('losing the connection ends a pending request and STOP, and tells the page once', async () => {
+  const { port, bus } = await connect({ silent: [AZM] });
+  const seen = watch(bus);
+  const read = outcome(bus.request(AZM, MC.GET_POSITION));
+  const stop = bus.stop([AZM]);
+  await sleep(50); port.readError('device lost', { fatal: true });
+  is(await soon(stop), [false]); is(await soon(read), 'Error');
+  await sleep(20);
+  is([bus.connected, port.isOpen, port.closes, seen.lost], [false, false, 1, 1]);
+  is(seen.errors.slice(0, 2), ['read error: device lost', 'connection lost: the port stopped sending data']);
+});
+await t('moves pending when the connection is lost are not sent after a reconnect', async () => {
+  const { port, bus } = await connect({ silent: [AZM] });
+  const moves = [AZM, ALT].map((dst) => outcome(bus.request(dst, MC.MOVE_POS, [9])));
+  await sleep(50); port.readError('device lost', { fatal: true });
+  await sleep(20); // the first move is now in its retry pause
+  const next = new FakePort();
+  await bus.open(next);
+  is((await soon(Promise.all(moves))).includes('done'), false);
+  await sleep(200);
+  is(next.sent.length, 0);
+  is(await bus.stop([AZM, ALT]), [true, true]);
+});
+await t('a read error that Web Serial recovers from does not disconnect', async () => {
+  const { port, bus } = await connect();
+  const seen = watch(bus);
+  port.readError('framing error', { fatal: false });
+  await sleep(20);
+  is([bus.connected, port.closes, seen.lost, seen.errors], [true, 0, 0, ['read error: framing error']]);
+  is(!!(await bus.request(AZM, MC.GET_POSITION, [], { retries: 0 })), true);
 });
 
 out.innerHTML += `\n${pass} passed, ${fail} failed\n`;

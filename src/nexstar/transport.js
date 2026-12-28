@@ -34,6 +34,10 @@ const MOTION = new Set([MC.GOTO_FAST, MC.GOTO_SLOW, MC.MOVE_POS, MC.MOVE_NEG, MC
 const startsMotion = (cmd, data) =>
   MOTION.has(cmd) && !((cmd === MC.MOVE_POS || cmd === MC.MOVE_NEG) && data[0] === 0);
 
+/**
+ * Events: 'log', 'raw' and 'frame', and 'lost' when the connection ends without close(). By the
+ * time 'lost' fires, the bus is disconnected and everything queued has been dropped.
+ */
 export class AuxBus extends EventTarget {
   constructor() {
     super();
@@ -71,11 +75,21 @@ export class AuxBus extends EventTarget {
   async open(port, { baudRate = 19200, stopBits = 2 } = {}) {
     await port.open({ baudRate, dataBits: 8, stopBits, parity: 'none', flowControl: 'none', bufferSize: 4096 });
     this.port = port;
-    // Opening a port may assert DTR/RTS (Windows does). That would hold BUSY
-    // low and jam the bus, so release both straight away.
-    await this.releaseBusy(true);
-    this.parser.reset();
-    this.readDone = this.readLoop();
+    try {
+      // Opening a port may assert DTR/RTS (Windows does). That would hold BUSY
+      // low and jam the bus, so release both straight away.
+      await this.releaseBusy(true);
+      this.parser.reset();
+      this.readDone = this.readLoop();
+      if (this.port !== port) throw new Error('connection lost while opening the port');
+    } catch (e) {
+      // Close the port again, or the next try would find it already open.
+      this.drop();
+      try {
+        await port.close();
+      } catch {}
+      throw e;
+    }
     this.log('info', `port open ${baudRate} 8${'N'}${stopBits}, BUSY via ${this.opts.busyOut}, CTS sense ${this.opts.senseBusy ? 'on' : 'off'}`);
   }
 
@@ -96,16 +110,29 @@ export class AuxBus extends EventTarget {
     try {
       await port.close();
     } catch {}
-    this.port = null;
+    this.drop();
     this.closing = false;
-    for (const w of this.waiters) w.hit(null);
-    this.waiters.clear();
     this.log('info', 'port closed');
   }
 
+  /** Forget the port and end all work that was using it, so that no move is sent after a reconnect. */
+  drop() {
+    this.port = null;
+    clearTimeout(this.silence);
+    if (this.job) this.job.cancelled = true; // it may be about to try again
+    for (const j of this.jobs.splice(0)) j.reject(new Error('not connected'));
+    for (const w of this.waiters) w.hit(null);
+    this.waiters.clear();
+  }
+
   async readLoop() {
-    while (this.port?.readable && !this.closing) {
-      this.reader = this.port.readable.getReader();
+    const port = this.port;
+    let stream = null;
+    // After an error that it can recover from, Web Serial gives the port a new stream.
+    // No stream, or the same one again, means that nothing more will come.
+    while (port?.readable && port.readable !== stream && !this.closing) {
+      stream = port.readable;
+      this.reader = stream.getReader();
       try {
         for (;;) {
           const { value, done } = await this.reader.read();
@@ -118,6 +145,17 @@ export class AuxBus extends EventTarget {
         this.reader.releaseLock();
       }
     }
+    if (this.closing || !port || this.port !== port) return;
+    // Nobody asked for this. Tell the page first: closing a dead port may take a while.
+    this.drop();
+    this.log('error', 'connection lost: the port stopped sending data');
+    this.dispatchEvent(new CustomEvent('lost'));
+    try {
+      await port.setSignals({ dataTerminalReady: false, requestToSend: false }); // let go of BUSY
+    } catch {}
+    try {
+      await port.close();
+    } catch {}
   }
 
   onBytes(bytes) {
