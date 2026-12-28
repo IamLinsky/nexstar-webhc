@@ -147,8 +147,9 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
    settings, so this step is one tap. Otherwise use device location (Geolocation API), *or* a ZIP code (zippopotam), *or*
    a city search (Open-Meteo), *or* pick on a map (Leaflet). Time and time zone come from the
    device clock, with a manual override. Remembered for next time.
-2. **Set up the telescope.** A checklist with pictures: firm ground, level tripod, tube pointing
-   **North** and **level**, power on. This is the GT's natural "north & level" start.
+2. **Set up the telescope.** A checklist with pictures, for the parent to do before the child comes
+   outside: firm ground, level tripod, power on, tube pointing **North** and **level**, lens cap off,
+   red-dot finder on, zoom eyepiece in at 21 mm. This is the GT's natural "north & level" start.
    - If the device has a compass (`deviceorientationabsolute` on Android, `webkitCompassHeading`
      on iOS), show a live "turn left / right" arrow, corrected to true north with WMM
      declination.

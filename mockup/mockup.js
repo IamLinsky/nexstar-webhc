@@ -999,15 +999,16 @@ const ALIGN_STEPS = [
     <p>🕙 Time from this device: <b>Sat 26 Dec 2026, 10:00 PM EST</b> ✓</p>` },
   { t: 'Set up', html: () => `
     <h2>Set up the telescope 🔭</h2>
-    <div class="illus">🧭 ➡ 🔭</div>
-    <div class="checklist">
-      ☐ Put the tripod on firm, flat ground<br>
-      ☐ Make the tripod level (use the bubble level)<br>
-      ☐ Point the tube <b>North</b> <span class="dim">(compass says: turn a little left ↺)</span><br>
-      ☐ Make the tube <b>level</b> with the ground<br>
-      ☐ Turn the power switch ON
-    </div>
-    <p class="dim">Grown-up tip: Polaris (the North Star) is straight north. The phone compass helps, but stay away from metal.</p>` },
+    <p><b>Grown-up: do this before your child comes outside.</b></p>
+    <ol class="setup">
+      <li><span>📐</span><div>Stand the tripod on firm, flat ground. Make it level with the bubble level.</div></li>
+      <li><span>🔌</span><div>Turn the power switch <b>on</b>.</div></li>
+      <li><span>🧭</span><div>Point the tube <b>north</b> and <b>level</b> with the ground. <span class="dim">(Compass: a little left ↺)</span></div></li>
+      <li><span>⚫</span><div>Take the lens cap <b>off</b> the big front end. <span class="dim">Never while the Sun is up.</span></div></li>
+      <li><span>🔴</span><div>Switch on the <b>red-dot finder</b>, the little sight on top of the tube.</div></li>
+      <li><span>👁️</span><div>Put in the <b>zoom eyepiece</b> and turn it to <b>21 mm</b>.</div></li>
+    </ol>
+    <p class="dim">Tip: Polaris (the North Star) is straight north. The phone compass helps, but stay away from metal.</p>` },
   { t: 'Star 1', html: () => `
     <h2>First alignment star ⭐</h2>
     <p>We picked a bright one that is easy to find: <b>Sirius</b> (in the south-east, the brightest star in the night sky, white).</p>
