@@ -332,16 +332,46 @@ await t('a STOP cancels the moves that wait for a busy bus', async () => {
 });
 await t('a STOP for the other axis goes out as soon as a busy bus is free', async () => {
   // The STOP comes during the first try, during the pause, and during the second try.
-  for (const [stopAt, freeAt] of [[100, 500], [270, 280], [400, 500]]) {
+  for (const [stopAt, freeAt] of [[100, 150], [270, 280], [400, 450]]) {
     const { port, bus } = await connect();
     port.busyUntil = performance.now() + freeAt;
     const read = outcome(bus.request(AZM, MC.GET_POSITION));
     await sleep(stopAt);
     is(await bus.stop([ALT]), [true]);
-    under(port.stopsTo(ALT)[0].t - port.busyUntil, 50);
+    const late = port.stopsTo(ALT)[0].t - port.busyUntil;
+    is(late >= 0, true);
+    under(late, 50);
     is(await read, 'done');
     is(port.sent.map((s) => s.dst), [ALT, AZM]);
   }
+});
+// BUSY stuck low: a fault, or a CTS input that isn't connected.
+await t('a STOP is sent after a short wait when the bus stays busy', async () => {
+  const { port, bus } = await connect();
+  port.busyUntil = Infinity;
+  const t0 = performance.now();
+  is(await bus.stop([AZM, ALT]), [true, true]);
+  is([port.stopsTo(AZM).length, port.stopsTo(ALT).length], [1, 1]);
+  is(port.sent[0].t - t0 > 90, true); // it did wait for a free bus first
+  under(port.sent[0].t - t0, 200);
+  under(port.sent[1].t - t0, 400);
+});
+await t('a STOP on a bus that stays busy reports failure when nobody answers', async () => {
+  const { port, bus } = await connect({ silent: [AZM, ALT] });
+  port.busyUntil = Infinity;
+  const t0 = performance.now();
+  is(await bus.stop([AZM, ALT]), [false, false]);
+  under(performance.now() - t0, 4300);
+  is(port.stopsTo(AZM).length, 5);
+});
+await t('a STOP gets out while a request waits for a bus that stays busy', async () => {
+  const { port, bus } = await connect();
+  port.busyUntil = Infinity;
+  const read = outcome(bus.request(AZM, MC.GET_POSITION));
+  await sleep(50);
+  is(await bus.stop([ALT]), [true]);
+  is(await read, 'BusBusyError');
+  is(port.sent.map((s) => s.cmd), [MC.MOVE_POS]); // only the STOP was sent
 });
 
 // A port call that never returns, as with a driver or an adapter that is stuck.

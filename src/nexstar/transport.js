@@ -25,7 +25,7 @@ export class CancelledError extends Error {
 /** Another device held the bus for too long, so the frame was not sent. */
 class BusBusyError extends Error {
   constructor() {
-    super('bus busy (BUSY held low > 250 ms)');
+    super(`bus busy (BUSY held low > ${BUSY_WAIT_MS} ms)`);
     this.name = 'BusBusyError';
   }
 }
@@ -38,12 +38,20 @@ const STOP_GRACE_MS = 60;
 // it below STOP_GRACE_MS and the echo and reply timeouts, so a frame held back by noise still counts.
 const SILENCE_MS = 40;
 
+// How long a frame waits for a free bus. An ordinary one is then not sent.
+const BUSY_WAIT_MS = 250;
+
+// A STOP is then sent anyway: a collision is better than a motor that is never told to stop. A
+// command and its reply hold the bus for up to about 70 ms (9 ms per frame, 50 ms to answer), so
+// a bus that is still busy after this is probably stuck.
+const STOP_BUSY_WAIT_MS = 100;
+
 // Longest wait for the adapter to do one thing: read or set the control lines, or take a frame. That
 // needs a few ms (a frame is 9 ms on the wire). After this, the call counts as hung.
 const PORT_CALL_MS = 250;
 
 // stop() answers within this time, whatever the adapter does. Five tries for two axes that don't
-// reply take about 3 s, so this cuts nothing short unless port calls hang.
+// reply take about 3 s, or just under 4 s on a stuck bus, so this mostly cuts short hung port calls.
 const STOP_LIMIT_MS = 4000;
 
 /** The result of a port call, or an error if the call hangs. */
@@ -423,7 +431,8 @@ export class AuxBus extends EventTarget {
 
   /**
    * Put raw bytes on the bus with the BUSY handshake. Returns true if echo seen.
-   * `job` is the queued work this belongs to; it lets a STOP go first. STOP itself has none.
+   * `job` is the queued work this belongs to; it lets a STOP go first. STOP itself has none,
+   * and is sent even if the bus stays busy.
    */
   async writeFrame(bytes, job = null) {
     if (!this.port) throw new Error('not connected');
@@ -437,7 +446,12 @@ export class AuxBus extends EventTarget {
     if (this.opts.senseBusy && this.opts.busyOut !== 'none') {
       const t0 = performance.now();
       while (await this.busyIsLow().catch(unlessStop)) {
-        if (performance.now() - t0 > 250) throw new BusBusyError();
+        const waited = performance.now() - t0;
+        if (job && waited > BUSY_WAIT_MS) throw new BusBusyError();
+        if (!job && waited > STOP_BUSY_WAIT_MS) {
+          this.log('warn', `bus still busy after ${STOP_BUSY_WAIT_MS} ms, sending STOP anyway`);
+          break;
+        }
         await sleep(5);
         if (job) await this.letStopsPass(job);
       }
