@@ -20,7 +20,7 @@ if (!('serial' in navigator)) {
 
 // ---------------------------------------------------------------- settings
 const SETTINGS_KEY = 'nexstar-aux-test-settings';
-const settingIds = ['optSrc', 'optBusyOut', 'optSenseBusy', 'optStopBits', 'optEchoMs', 'optReplyMs', 'optRetries', 'invAzm', 'invAlt', 'rate'];
+const settingIds = ['optSrc', 'optBusyOut', 'optSenseBusy', 'optStopBits', 'optEchoMs', 'optReplyMs', 'optRetries', 'invAzm', 'invAlt', 'rate', 'optAllPorts'];
 function loadSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
@@ -40,14 +40,22 @@ function saveSettings() {
   }
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
 }
+/** The number in a settings box. Out of range goes to the nearest limit, blank to the default. */
+function settingFrom(id) {
+  const el = $(id);
+  const n = el.valueAsNumber;
+  const ok = Number.isFinite(n) ? Math.min(Math.max(n, el.min), el.max) : Number(el.defaultValue);
+  if (ok !== n) el.value = ok; // show what is really used
+  return ok;
+}
 function applyOptions() {
   bus.setOptions({
     src: Number($('optSrc').value),
     busyOut: $('optBusyOut').value,
     senseBusy: $('optSenseBusy').checked,
-    echoTimeoutMs: Number($('optEchoMs').value),
-    replyTimeoutMs: Number($('optReplyMs').value),
-    retries: Number($('optRetries').value),
+    echoTimeoutMs: settingFrom('optEchoMs'),
+    replyTimeoutMs: settingFrom('optReplyMs'),
+    retries: settingFrom('optRetries'),
   });
   $('rateVal').textContent = $('rate').value;
 }
@@ -104,16 +112,25 @@ function setConnected(on) {
   if (!on && $('btnHoldData')) { holds.data = holds.busy = false; showHolds(); }
 }
 
+const FT232R = { usbVendorId: 0x0403, usbProductId: 0x6001 };
+let pickerHintShown = false;
 $('btnConnect').onclick = async () => {
+  const allPorts = $('optAllPorts').checked;
   try {
-    const port = await navigator.serial.requestPort({});
+    const port = await navigator.serial.requestPort(allPorts ? {} : { filters: [FT232R] });
     const info = port.getInfo();
     applyOptions();
     await bus.open(port, { baudRate: 19200, stopBits: Number($('optStopBits').value) });
     addLog('info', `USB VID:PID ${hex4(info.usbVendorId)}:${hex4(info.usbProductId)}${info.usbVendorId === 0x0403 ? ' (FTDI)' : ''}`);
     setConnected(true);
   } catch (e) {
-    addLog('error', `connect failed: ${e.message}`);
+    let hint = '';
+    // The picker was closed with nothing chosen: maybe the adapter isn't an FT232R, so it wasn't listed.
+    if (e.name === 'NotFoundError' && !allPorts && !pickerHintShown) {
+      hint = ' Only FTDI adapters are listed; to see others, tick "Show all ports" under Connection → Settings.';
+      pickerHintShown = true;
+    }
+    addLog('error', `connect failed: ${e.message}${hint}`);
   }
 };
 $('btnDisconnect').onclick = async () => {
@@ -274,20 +291,22 @@ async function releaseHolds() {
     showHolds();
   }
 }
-/** Stop axes ahead of anything else on the bus. */
+/** Stop axes ahead of anything else on the bus. Resolves to whether every one acknowledged it. */
 async function stopAxes(...axes) {
   // Don't wait for the release here: stop() must run at once to cancel queued moves.
   const released = holds.data || holds.busy ? releaseHolds() : null;
   const acked = await bus.stop(axes.map((a) => AXIS[a]));
   axes.forEach((a, i) => { if (!acked[i]) addLog('error', `STOP ${a.toUpperCase()} not acknowledged!`); });
   await released;
+  return acked.every(Boolean);
 }
 let stopCount = 0;
 async function stopAll() {
   stopCount++;
   held.clear();
   document.querySelectorAll('.dir.active').forEach((b) => b.classList.remove('active'));
-  endGoto('stopped', 'pill');
+  endGoto('azm', 'stopped', 'pill');
+  endGoto('alt', 'stopped', 'pill');
   if (!bus.connected) return;
   await stopAxes('azm', 'alt');
 }
@@ -299,6 +318,7 @@ function startHold(axis, dir, src) {
 function endHold(axis, src) {
   if (held.get(axis) !== src) return;
   held.delete(axis);
+  endGoto(axis, 'stopped', 'pill'); // the STOP ends a go-to on this axis too
   stopAxes(axis).catch(logFailure);
 }
 document.querySelectorAll('.dir').forEach((btn) => {
@@ -339,15 +359,34 @@ window.addEventListener('blur', () => held.size && stopAll().catch(logFailure));
 document.addEventListener('visibilitychange', () => document.hidden && stopAll().catch(logFailure));
 
 // ---------------------------------------------------------------- goto
-let gotoRun = 0;
-let gotoActive = false;
-function showGoto(text, cls) { $('gotoState').textContent = text; $('gotoState').className = cls; }
-/** Finish the running go-to, if there is one, and show how it ended. */
-function endGoto(text, cls) {
-  if (!gotoActive) return;
-  gotoActive = false;
-  gotoRun++;
-  showGoto(text, cls);
+// Each axis has its own go-to and status, so both can run and be watched at the same time.
+// Limits for the watch. The speeds were measured on this mount, on AZM only (docs/aux-protocol.md).
+const GOTO_SLOW_DEG_S = 0.49; // 10° in 20.5 s
+const GOTO_FAST_DEG_S = 2.7; // 40° in 15 s
+// Our choice: ALT may be slower than AZM, so allow three times as long.
+const GOTO_TIME_MARGIN = 3;
+/** Longest a go-to may take. Always a full turn, as we don't know which way round the mount goes. */
+const gotoLimitMs = (fast) => (360 / (fast ? GOTO_FAST_DEG_S : GOTO_SLOW_DEG_S)) * GOTO_TIME_MARGIN * 1000;
+// Stalled: less than GOTO_STALL_DEG of movement in GOTO_STALL_MS. Our choice: even a slow go-to covers
+// about 2.4° in that time, right to its end. 0.001° is about 47 position steps (360°/2^24 each), so a
+// motor that only trembles in place still counts as stalled.
+const GOTO_STALL_MS = 5000;
+const GOTO_STALL_DEG = 0.001;
+// Our choice: longer than one poll with all its retries unanswered (about 3 s with the default settings).
+const GOTO_SILENT_MS = 5000;
+const gotoRun = { azm: 0, alt: 0 };
+const gotoActive = { azm: false, alt: false };
+function showGoto(axis, text, cls) {
+  const el = axis === 'azm' ? $('gotoStateAzm') : $('gotoStateAlt');
+  el.textContent = text;
+  el.className = cls;
+}
+/** Finish the go-to running on this axis, if there is one, and show how it ended. */
+function endGoto(axis, text, cls) {
+  if (!gotoActive[axis]) return;
+  gotoActive[axis] = false;
+  gotoRun[axis]++;
+  showGoto(axis, text, cls);
 }
 /** The angle typed in a box. A blank box would otherwise count as 0° and move the mount there. */
 function angleFrom(id) {
@@ -355,21 +394,59 @@ function angleFrom(id) {
   if (!Number.isFinite(deg)) throw new Error('type an angle first');
   return deg;
 }
+/** The go-to on this axis went wrong: stop the axis, and show why and whether the STOP got through. */
+async function failGoto(axis, why) {
+  endGoto(axis, `${why}, stopping…`, 'pill bad');
+  const run = gotoRun[axis];
+  const stopped = await stopAxes(axis);
+  if (run !== gotoRun[axis]) return; // a newer go-to has the status now
+  showGoto(axis, `${why}, ${stopped ? 'stopped' : 'STOP not acknowledged: may still be moving'}`, 'pill bad');
+}
 async function gotoAxis(axis, pos, fast) {
-  const run = ++gotoRun;
-  gotoActive = true;
-  const r = await bus.request(AXIS[axis], fast ? MC.GOTO_FAST : MC.GOTO_SLOW, posToBytes(pos));
-  if (run !== gotoRun) return; // stopped, or replaced by a newer go-to
-  if (!r) return endGoto('no ack', 'pill bad');
-  showGoto('slewing…', 'pill warn');
+  const run = ++gotoRun[axis];
+  gotoActive[axis] = true;
+  let r;
+  try {
+    r = await bus.request(AXIS[axis], fast ? MC.GOTO_FAST : MC.GOTO_SLOW, posToBytes(pos));
+  } catch (e) {
+    logFailure(e);
+    if (run === gotoRun[axis]) await failGoto(axis, bus.connected ? 'bus error' : 'disconnected');
+    return;
+  }
+  if (run !== gotoRun[axis]) return; // stopped, or replaced by a newer go-to
+  if (!r) return failGoto(axis, 'no ack'); // it may have heard us and be moving
+  showGoto(axis, 'slewing…', 'pill warn');
   const tStart = performance.now();
-  while (run === gotoRun && bus.connected) {
+  let answeredAt = tStart;
+  let movedAt = tStart;
+  let movedPos = null; // where it was at movedAt
+  for (;;) {
     await new Promise((res) => setTimeout(res, 500));
-    const d = await bus.request(AXIS[axis], MC.SLEW_DONE, [], { retries: 1 });
-    showPos(axis, await readPos(axis));
-    if (run !== gotoRun) return;
-    if (d && d.data[0] === 0xff) return endGoto(`done in ${((performance.now() - tStart) / 1000).toFixed(1)} s`, 'pill ok');
-    if (performance.now() - tStart > 180000) return endGoto('timeout', 'pill bad');
+    if (run !== gotoRun[axis]) return;
+    let d = null;
+    let p = null;
+    let error = null;
+    try {
+      d = await bus.request(AXIS[axis], MC.SLEW_DONE, [], { retries: 1 });
+      p = await readPos(axis);
+      showPos(axis, p);
+    } catch (e) {
+      error = e; // counts as no answer: one busy moment on the bus is no reason to give up
+      logFailure(e);
+    }
+    if (run !== gotoRun[axis]) return;
+    const now = performance.now();
+    if (d && d.data[0] === 0xff) return endGoto(axis, `done in ${((now - tStart) / 1000).toFixed(1)} s`, 'pill ok');
+    if (!bus.connected) return failGoto(axis, 'disconnected');
+    if (d || p != null) answeredAt = now;
+    else if (now - answeredAt > GOTO_SILENT_MS) return failGoto(axis, error ? 'bus error' : 'contact lost');
+    if (p != null) {
+      if (movedPos == null || Math.abs(posToSignedDeg((p - movedPos + POS_FULL) % POS_FULL)) > GOTO_STALL_DEG) {
+        movedPos = p;
+        movedAt = now;
+      } else if (now - movedAt > GOTO_STALL_MS) return failGoto(axis, 'stalled');
+    }
+    if (now - tStart > gotoLimitMs(fast)) return failGoto(axis, 'took too long');
   }
 }
 $('btnGotoAbsFast').onclick = guard(() => gotoAxis($('gotoAxis').value, degToPos(angleFrom('gotoDeg')), true));
@@ -386,15 +463,23 @@ $('btnGotoRel').onclick = guard(async () => {
 });
 
 // ---------------------------------------------------------------- raw
+/** The byte typed in a box. A blank or mistyped one would otherwise be sent as 00. */
+function byteFrom(id, name) {
+  const text = $(id).value.trim();
+  const v = /^(0x)?[0-9a-f]+$/i.test(text) ? parseInt(text, 16) : NaN;
+  if (!(v <= 0xff)) throw new Error(`${name} must be one hex byte, 00 to FF; nothing sent`);
+  return v;
+}
 $('btnRawSend').onclick = guard(async () => {
-  const dst = parseInt($('rawDst').value, 16);
-  const cmd = parseInt($('rawCmd').value, 16);
-  const data = $('rawData').value.trim() ? parseHex($('rawData').value) : [];
+  const dst = byteFrom('rawDst', 'dst');
+  const cmd = byteFrom('rawCmd', 'cmd');
+  const data = parseHex($('rawData').value);
   const r = await bus.request(dst, cmd, data);
   addLog('info', r ? `reply data: [${hex(r.data)}]` : 'no reply');
 });
 $('btnRawFrame').onclick = guard(async () => {
   const bytes = parseHex($('rawFrame').value);
+  if (!bytes.length) throw new Error('type the bytes of the frame first');
   const r = await bus.raw(bytes, 400);
   addLog('info', `echo ${r.echoed ? 'seen' : 'NOT seen'}; ${r.frames.length} other frame(s)`);
 });

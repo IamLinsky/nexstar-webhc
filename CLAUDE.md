@@ -57,7 +57,8 @@ left running in the background.
 Verifies host ↔ mount communication and physical movement before any real UI is built. Its
 settings are saved in `localStorage`.
 
-1. **Connection:** Web Serial picker filtered to FTDI (VID 0x0403, PID 0x6001), 19200 8N2.
+1. **Connection:** Web Serial picker filtered to FTDI (VID 0x0403, PID 0x6001) unless
+   "Show all ports" is ticked in Settings, 19200 8N2.
    BUSY output on DTR, RTS or none; option to sense BUSY on CTS. DTR/RTS are released right
    after open, because Windows asserts DTR when the port opens.
 2. **Bench self-test** (mount unplugged): *Data echo test* (TX→DATA→RX loop) and
@@ -68,6 +69,7 @@ settings are saved in `localStorage`.
 5. **Manual move:** hold-to-move pad at rate 0–9, with per-axis invert. Keyboard arrows; Space or
    Esc stops, whatever has the focus (except Space in a text box). It also stops on window blur or when the page is hidden.
 6. **GoTo (single axis):** absolute fast or slow, or relative move, polling SLEW_DONE until done.
+   The axis is stopped if it stalls, stops answering, or takes far too long.
 7. **Raw command:** send any MC command or raw bytes. The log has Clear and Copy.
 
 The bring-up checklist is in `README.md`. Wiring and safety are in `docs/wiring.md`: identify
