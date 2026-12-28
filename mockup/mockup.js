@@ -56,21 +56,21 @@ const LINES = [
 ];
 // Catalog shown in list/tiles. size in arcmin.
 const OBJECTS = [
-  { id: 'moon', name: 'The Moon', type: 'moon', icon: '🌔', ra: 8.0, dec: 21, mag: -11.9, size: 31, wow: 10,
+  { id: 'moon', name: 'The Moon', type: 'moon', icon: '🌖', ra: 9.4, dec: 15, mag: -11.8, size: 31, wow: 10,
     fact: 'The Moon is about 384,000 km away. Look for craters along the line between light and dark — that\'s where shadows are longest!',
-    stats: { Distance: '384,400 km', Size: '3,474 km across', Phase: 'Waning gibbous (88%)' } },
-  { id: 'jupiter', name: 'Jupiter', type: 'planet', icon: '🟠', ra: 9.25, dec: 16.5, mag: -2.5, size: 0.75, wow: 9,
+    stats: { Distance: '384,400 km', Size: '3,474 km across', Phase: 'Waning gibbous (87%)' } },
+  { id: 'jupiter', name: 'Jupiter', type: 'planet', icon: '🟠', ra: 9.95, dec: 13.5, mag: -2.4, size: 0.75, wow: 9,
     fact: 'Jupiter is so big that 1,300 Earths could fit inside! Look for 4 tiny dots in a line next to it — those are its biggest moons.',
-    stats: { Distance: '650 million km', Size: '11× Earth', Moons: '95 known' } },
-  { id: 'saturn', name: 'Saturn', type: 'planet', icon: '🪐', ra: 0.62, dec: 2.6, mag: 0.9, size: 0.3, wow: 10,
+    stats: { Distance: '700 million km', Size: '11× Earth', Moons: '95 known' } },
+  { id: 'saturn', name: 'Saturn', type: 'planet', icon: '🪐', ra: 0.57, dec: 1.0, mag: 0.7, size: 0.3, wow: 10,
     fact: 'Saturn\'s rings are made of billions of chunks of ice and rock. Saturn is so light it would float in a (very big) bathtub!',
     stats: { Distance: '1.4 billion km', Size: '9× Earth', Rings: '280,000 km wide' } },
-  { id: 'uranus', name: 'Uranus', type: 'planet', icon: '🔵', ra: 3.85, dec: 20.4, mag: 5.6, size: 0.06, wow: 4,
+  { id: 'uranus', name: 'Uranus', type: 'planet', icon: '🔵', ra: 4.03, dec: 20.5, mag: 5.6, size: 0.06, wow: 4,
     fact: 'Uranus rolls around the Sun on its side. In the telescope it looks like a tiny blue-green dot.',
     stats: { Distance: '2.8 billion km', Size: '4× Earth', Year: '84 Earth years' } },
-  { id: 'venus', name: 'Venus', type: 'planet', icon: '⚪', ra: 14.8, dec: -12, mag: -4.3, size: 0.4, wow: 7,
+  { id: 'venus', name: 'Venus', type: 'planet', icon: '⚪', ra: 15.14, dec: -14.2, mag: -4.6, size: 0.4, wow: 7,
     fact: 'Venus is the hottest planet — hotter than an oven. It shows phases like the Moon.',
-    stats: { Distance: '160 million km', Size: 'about Earth', Rises: '4:40 AM' } },
+    stats: { Distance: '92 million km', Size: 'about Earth', Rises: '3:33 AM' } },
   { id: 'm42', lp: 0.35, name: 'Orion Nebula', type: 'nebula', icon: '☁️', ra: 5.588, dec: -5.39, mag: 4.0, size: 65, cat: 'M42', con: 'Orion', wow: 9,
     fact: 'A giant cloud of gas where new stars are being born right now! The light you see left it about 1,300 years ago.',
     stats: { Distance: '1,344 light years', Size: '24 light years', Brightness: 'easy' } },
@@ -165,7 +165,7 @@ const SKY_LEVELS = {
 };
 let skySetting = 'auto';
 const skyLevel = () => SKY_LEVELS[skySetting === 'auto' ? 'city' : skySetting];
-const MOON = { illum: 0.88 };
+const MOON = { illum: 0.87 };
 const angSep = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(vec(a.az, a.alt), vec(b.az, b.alt))))) * R2D;
 function seeing(o) {
   const moon = OBJECTS.find((x) => x.id === 'moon');
@@ -504,7 +504,7 @@ function visibilityText(o) {
 }
 function renderLeft() {
   const lv = skyLevel(), moon = OBJECTS.find((x) => x.id === 'moon');
-  $('skyCond').innerHTML = `${lv.icon} <b>${lv.name}</b> <span class="dim">(Bortle ${lv.bortle}${skySetting === 'auto' ? ', from location' : ''})</span> · 🌔 Moon ${Math.round(MOON.illum * 100)}% ${moon.alt > 0 ? '<span class="dim">and up</span>' : '<span class="dim">set</span>'}`;
+  $('skyCond').innerHTML = `${lv.icon} <b>${lv.name}</b> <span class="dim">(Bortle ${lv.bortle}${skySetting === 'auto' ? ', from location' : ''})</span> · 🌖 Moon ${Math.round(MOON.illum * 100)}% ${moon.alt > 0 ? '<span class="dim">and up</span>' : '<span class="dim">set</span>'}`;
   const tiles = OBJECTS.filter((o) => o.alt > 20 && o.alt >= minAlt()).map((o) => ({ o, ...seeing(o) }))
     .filter((t) => t.score >= 3.5).sort((a, b) => b.score - a.score).slice(0, 8);
   $('highlights').innerHTML = tiles.map(({ o, why }) =>
@@ -551,7 +551,7 @@ function renderInfo() {
   const sg = seeing(o);
   vis.textContent = reachable
     ? `${sg.loss > 0.6 ? '⚠' : '✅'} Up now: ${visibilityText(o)}. ${sg.why ? sg.why + '.' : 'Good time to look!'}`
-    : o.alt < 0 ? '🌍 Below the horizon right now. (Real app: "rises at 4:40 AM")' : '⬇ Too low — trees and houses are in the way. Wait for it to rise higher.';
+    : o.alt < 0 ? '🌍 Below the horizon right now. (Real app: "rises at 3:33 AM")' : '⬇ Too low — trees and houses are in the way. Wait for it to rise higher.';
   $('btnGoto').disabled = !reachable;
   renderEyepiece();
 }
@@ -831,8 +831,8 @@ const ALIGN_STEPS = [
     <p class="dim">Grown-up tip: Polaris (the North Star) is straight north. The phone compass helps, but stay away from metal.</p>` },
   { t: 'Star 1', html: () => `
     <h2>First alignment star ⭐</h2>
-    <p>We picked a bright one that is easy to find: <b>Capella</b> (high in the east, very bright, yellow).</p>
-    <div class="choice"><button class="on">Capella<br><small class="dim">bright · NE · 50° up</small></button><button>Jupiter<br><small class="dim">brightest · E · 35° up</small></button><button>Sirius<br><small class="dim">bright · SE · 18° up</small></button></div>
+    <p>We picked a bright one that is easy to find: <b>Capella</b> (high in the north-east, very bright, yellow).</p>
+    <div class="choice"><button class="on">Capella<br><small class="dim">bright · NE · 68° up</small></button><button>Saturn<br><small class="dim">bright · SW · 36° up</small></button><button>Sirius<br><small class="dim">brightest · SE · 16° up</small></button></div>
     <ol><li>Press <b>Go there</b>. The telescope moves close to the star.</li>
     <li>Look through the <b>red dot finder</b>. Use the joystick to put the star on the red dot.</li>
     <li>Look in the <b>eyepiece (21 mm)</b> and nudge it to the middle.</li></ol>
