@@ -119,10 +119,9 @@ async function stopOnConnect() {
   const acked = await bus.stop([DEV.AZM, DEV.ALT]);
   if (!bus.connected) return; // the log already says that the connection ended
   const silent = ['AZM', 'ALT'].filter((_, i) => !acked[i]);
-  addLog('info', !silent.length
-    ? 'Sent a STOP first, in case the mount was still moving: both axes stopped.'
-    : `Sent a STOP first, in case the mount was still moving: no answer from ${silent.join(' or ')}. ` +
-      'That is normal if the mount is off or not plugged in. If the telescope is moving, switch it off.');
+  if (!silent.length) return addLog('info', 'Sent a STOP first, in case the mount was still moving: both axes stopped.');
+  addLog('info', `Sent a STOP first, in case the mount was still moving: no answer from ${silent.join(' or ')}.`);
+  addLog('info', 'That is normal if the mount is off or not plugged in. If the telescope is moving, switch it off.');
 }
 $('btnConnect').onclick = async () => {
   const allPorts = $('optAllPorts').checked;
