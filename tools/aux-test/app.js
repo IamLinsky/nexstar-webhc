@@ -40,14 +40,22 @@ function saveSettings() {
   }
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
 }
+/** The number in a settings box. Out of range goes to the nearest limit, blank to the default. */
+function settingFrom(id) {
+  const el = $(id);
+  const n = el.valueAsNumber;
+  const ok = Number.isFinite(n) ? Math.min(Math.max(n, el.min), el.max) : Number(el.defaultValue);
+  if (ok !== n) el.value = ok; // show what is really used
+  return ok;
+}
 function applyOptions() {
   bus.setOptions({
     src: Number($('optSrc').value),
     busyOut: $('optBusyOut').value,
     senseBusy: $('optSenseBusy').checked,
-    echoTimeoutMs: Number($('optEchoMs').value),
-    replyTimeoutMs: Number($('optReplyMs').value),
-    retries: Number($('optRetries').value),
+    echoTimeoutMs: settingFrom('optEchoMs'),
+    replyTimeoutMs: settingFrom('optReplyMs'),
+    retries: settingFrom('optRetries'),
   });
   $('rateVal').textContent = $('rate').value;
 }
@@ -384,15 +392,23 @@ $('btnGotoRel').onclick = guard(async () => {
 });
 
 // ---------------------------------------------------------------- raw
+/** The byte typed in a box. A blank or mistyped one would otherwise be sent as 00. */
+function byteFrom(id, name) {
+  const text = $(id).value.trim();
+  const v = /^(0x)?[0-9a-f]+$/i.test(text) ? parseInt(text, 16) : NaN;
+  if (!(v <= 0xff)) throw new Error(`${name} must be one hex byte, 00 to FF; nothing sent`);
+  return v;
+}
 $('btnRawSend').onclick = guard(async () => {
-  const dst = parseInt($('rawDst').value, 16);
-  const cmd = parseInt($('rawCmd').value, 16);
-  const data = $('rawData').value.trim() ? parseHex($('rawData').value) : [];
+  const dst = byteFrom('rawDst', 'dst');
+  const cmd = byteFrom('rawCmd', 'cmd');
+  const data = parseHex($('rawData').value);
   const r = await bus.request(dst, cmd, data);
   addLog('info', r ? `reply data: [${hex(r.data)}]` : 'no reply');
 });
 $('btnRawFrame').onclick = guard(async () => {
   const bytes = parseHex($('rawFrame').value);
+  if (!bytes.length) throw new Error('type the bytes of the frame first');
   const r = await bus.raw(bytes, 400);
   addLog('info', `echo ${r.echoed ? 'seen' : 'NOT seen'}; ${r.frames.length} other frame(s)`);
 });
