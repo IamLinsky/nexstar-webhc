@@ -652,8 +652,10 @@ function pointHere() {
   startCountdown(target);
 }
 $('btnTrackSpot').onclick = trackSpot;
+// "Countdown before moving" as saved in Setup ("5 s" → 5). Never skipped: anything unreadable counts from 3.
+const countdownSecs = () => { const n = parseInt(savedSettings.Countdown, 10); return n > 0 ? n : 3; };
 function startCountdown(o) {
-  let n = 3;
+  let n = countdownSecs();
   $('cdTarget').textContent = o.name; $('cdNum').textContent = n;
   $('countdown').classList.remove('hidden');
   clearInterval(cdTimer);
