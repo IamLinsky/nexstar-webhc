@@ -1,7 +1,7 @@
 # Frontend plan: [App name] (placeholder)
 
 A browser app that replaces the NexStar 102GT hand controller for a **child's first telescope**
-(starting / early elementary school, to be confirmed), used with an adult. Simple, friendly and informative, with the **sky map as the main screen**.
+(5 years old, not reading yet), used with an adult. Simple, friendly and informative, with the **sky map as the main screen**.
 
 Clickable mockup: [`mockup/`](../mockup/). Serve the repo root and open `/mockup/`. It uses a
 fixed date, approximate positions and a fake mount, and exists only to settle layout, flows and
@@ -76,7 +76,7 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
 
 ```
 ┌──────────────────────── translucent toolbar ─────────────────────────────────┐
-│ 🔭 │ Telescope ● │ 🎯 Aligned │ Map follows [Free|Scope|Device] │ 👁 21 mm ▾ │ Tracking ▾ │ … │ 🎮 │ 📍 time │ 🌙 │ STOP │
+│ 🔭 │ Telescope ● │ 🎯 Aligned │ Map follows [Free|Scope|Device] │ 👁 21 mm ▾ │ Tracking ▾ │ … │ 🎮 │ 📍 time │ 🔊 │ 🌙 │ STOP │
 ├──────────────┬──────────────────────────────────────────────┬────────────────┤
 │ 🔍 search    │                                              │ Info|Drive|Setup│
 │ sky: city·🌔 │              SKY MAP (full window)           │                │
@@ -188,8 +188,8 @@ Pointing model:
 
    If the object is too faint tonight (§5.9), the button says so and doesn't move the telescope; a
    small **Try anyway** link for the grown-up starts the normal go-to.
-3. **3 s or 5 s countdown overlay**, with optional spoken numbers (Speech Synthesis). Cancel or
-   STOP.
+3. **3 s or 5 s countdown overlay**, with spoken numbers (Speech Synthesis; the toolbar's sound
+   button 🔊 turns the voice off). Cancel or STOP.
 4. Slew: GOTO_FAST to near the target, then GOTO_SLOW for the final approach (Wayne found fast
    lands ~0.02° short). Poll SLEW_DONE. The map follows the reticle.
 5. On arrival: "Arrived! Look in the eyepiece 👀". Tracking starts automatically.
@@ -480,7 +480,7 @@ Answered:
 
 Still open:
 1. **Device:** Mac or Windows laptop (TBD). Either works in Chrome or Edge; not Safari.
-2. **Child's age / reading level:** starting or early elementary (to confirm). This drives the
-   wording of facts (very short sentences, read-aloud option?).
+2. **Reading level:** the child is 5 and doesn't read yet, so the page says its short lines aloud
+   (names, countdown, moving, stopped, alignment). Should the longer facts be read aloud too?
 3. **Light-pollution source:** pick and check the licence of an atlas (§5.9).
 4. **The H12.5 mm's field of view:** any marking would refine its FoV circle (assumed ~40°).

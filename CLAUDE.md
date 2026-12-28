@@ -11,7 +11,7 @@ browser talks straight to the mount's two motor controllers over the **AUX bus**
 
 - **Target:** a static site (GitHub Pages), run in Chrome or Edge on a laptop (Mac or Windows,
   TBD). Safari has no Web Serial, and iOS has no wired path at all.
-- **Audience:** a child at early elementary age, with a supervising adult; it's their first
+- **Audience:** a 5-year-old who can't read yet, with a supervising adult; it's their first
   telescope. The UI must be simple, friendly and safe: a countdown before every go-to, an
   always-visible STOP, and Sun avoidance that can't be turned off.
 - **App name:** a placeholder (`[App name]`). Don't use "Sky Buddy".
@@ -96,7 +96,7 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
     selected object starred;
   - **tracking menu**: "Point telescope here" (resumes tracking when already there) and
     "Pause tracking";
-  - location/time, night mode, **STOP**.
+  - location/time, sound on/off (the page speaks its short lines), night mode, **STOP**.
 - **Left panel:** search, filter chips, a sky conditions line (light pollution + Moon),
   up to six "Tonight's best" tiles (the Moon first, then wow × visibility tonight), and the full
   object list.
@@ -155,7 +155,7 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
   - Data comes from open sources at runtime (d3-celestial star/constellation JSON, OpenNGC,
     astronomy-engine) rather than being bundled.
   - Build everything against a simulated mount (SimMount) first.
-- **Open questions:** see `docs/frontend-plan.md` §10 (child's age, laptop, light-pollution data
+- **Open questions:** see `docs/frontend-plan.md` §10 (laptop, reading level, light-pollution data
   source).
 
 ## Conventions and gotchas

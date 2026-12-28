@@ -20,7 +20,7 @@
       <span class="dot"></span> Telescope: <b>Simulated</b>
     </button>
     <button class="chip warn" data-open="align" title="Alignment">
-      🎯 Aligned: <b>1 star</b> <span class="hint">improve</span>
+      🎯 Aligned: <b>1 target</b> <span class="hint">improve</span>
     </button>
 
     <div class="seg" role="group" aria-label="Sky map follows">
@@ -39,6 +39,7 @@
     </div>
 
     <button class="chip" data-open="where" title="Location and time">📍 <span class="loc">Philadelphia · </span><span id="clock">10:00 PM</span></button>
+    <button id="btnSound" class="icon">🔊</button>
     <button id="btnNight" class="icon" title="Night vision (red) mode">🌙</button>
   </header>
   <!-- Outside the toolbar, so that it can sit above every overlay -->
@@ -86,7 +87,7 @@
           <div id="infoType" class="dim">Nebula · M42 · in Orion</div>
         </div>
       </div>
-      <p id="infoSay" class="say"></p>
+      <div class="say"><span id="infoSay"></span><button id="btnSay" class="icon" title="Say it again" aria-label="Say it again">🔊</button></div>
       <p id="infoFact" class="fact"></p>
 
       <div class="eyepiece">

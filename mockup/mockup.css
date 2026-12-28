@@ -93,7 +93,10 @@ h3 small { text-transform: none; letter-spacing: 0; color: var(--dim); font-weig
 .panel.on { display: block; }
 .obj-head { display: flex; gap: 12px; align-items: center; }
 .obj-icon { font-size: 40px; width: 56px; height: 56px; display: grid; place-items: center; background: rgba(255,255,255,.06); border-radius: 14px; }
-.say { margin: 12px 0 8px; font-size: 23px; font-weight: 700; line-height: 1.25; background: rgba(255,181,71,.08); border-left: 4px solid var(--accent); padding: 10px 12px; border-radius: 8px; }
+.say { margin: 12px 0 8px; font-size: 23px; font-weight: 700; line-height: 1.25; background: rgba(255,181,71,.08); border-left: 4px solid var(--accent); padding: 10px 12px; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#btnSay { width: 60px; height: 60px; flex-shrink: 0; font-size: 28px; }
+/* No voice in this browser: no sound buttons. Sound off: nothing to say again. */
+.no-voice :is(#btnSound, #btnSay), .muted #btnSay { display: none; }
 .fact { margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0; }
 .stat { background: rgba(255,255,255,.04); border-radius: 8px; padding: 6px 8px; }
@@ -184,7 +187,7 @@ legend { color: var(--accent); font-size: 13px; padding: 0 4px; }
 /* Dialogs sit below the toolbar, so STOP is never covered. The rest of the toolbar is off meanwhile. */
 #modal { top: calc(var(--top-h) + 16px); }
 #modal .modal { max-height: calc(100vh - var(--top-h) - 32px); }
-body.modal-open #toolbar > :not(#btnNight) { opacity: .35; pointer-events: none; }
+body.modal-open #toolbar > :not(#btnNight, #btnSound) { opacity: .35; pointer-events: none; }
 .steps { display: flex; gap: 4px; margin: 6px 0 18px; }
 .steps .st { flex: 1; text-align: center; font-size: 12px; color: var(--dim); }
 .steps .st .b { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); margin-bottom: 4px; }
@@ -256,7 +259,7 @@ body.night .go:not(:disabled) { background: rgba(255,255,255,.08); color: #fff; 
 
 /* ---------- tablet / narrow ---------- */
 @media (max-width: 1600px) {
-  .seg-label, .chip .hint, .mock-tag { display: none; }
+  .seg-label, .chip .hint, .chip .loc, .mock-tag { display: none; }
   .chip { padding: 7px 10px; }
   #toolbar { gap: 6px; }
 }
@@ -300,10 +303,11 @@ body.night .go:not(:disabled) { background: rgba(255,255,255,.08); color: #fff; 
   :root { --stop-w: 100px; }
   #btnFind b { display: none; }
   #btnResume { gap: 8px; font-size: 16px; }
-  /* No room for a middle section: the whole toolbar scrolls beside STOP, with the night button first. */
+  /* No room for a middle section: the whole toolbar scrolls beside STOP, with the night and sound buttons first. */
   #toolbar { scrollbar-width: none; }
   #toolbar > .tb-scroll { flex: none; }
-  #btnFind, #btnNight { order: -1; }
+  #btnFind, #btnNight, #btnSound { order: -1; }
+  #btnSound { position: sticky; left: 0; background: #1c2436; z-index: 1; } /* stays when the toolbar scrolls */
 }
 @keyframes drawer { from { transform: translateX(-110%); } }
 

@@ -208,6 +208,46 @@ function seeing(o) {
 
 const tooFaint = (o) => seeing(o).loss > 0.6;
 
+// ---------------------------------------------------------------- voice
+// The browser's own speech. It is only ever told to speak: nothing waits for it, and nothing depends on it.
+// Browsers allow it only after the user has pressed something, so the page never speaks by itself on load.
+const synth = window.speechSynthesis;
+const voices = () => synth?.getVoices() ?? [];
+let soundOn = true; // remembered until the tab is closed; storage can be blocked in the browser
+try { soundOn = sessionStorage.getItem('sound') !== 'off'; } catch { /* starts on */ }
+function hush() { try { synth?.cancel(); } catch { /* silent */ } }
+// Replaces whatever is being said, unless it is a number of the countdown, which waits its turn.
+function speak(text, { after = false } = {}) {
+  if (!after) hush();
+  if (!soundOn || !voices().length) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text), lang = document.documentElement.lang;
+    // a voice stored on the device works with no internet; without one, the browser's default
+    const local = voices().filter((v) => v.localService && v.lang.toLowerCase().startsWith(lang));
+    u.lang = lang;
+    u.voice = local.find((v) => v.default) ?? local[0] ?? null;
+    synth.speak(u);
+  } catch { /* silent */ }
+}
+function renderSound() {
+  document.body.classList.toggle('no-voice', !voices().length); // some browsers load their voices late
+  document.body.classList.toggle('muted', !soundOn);
+  $('btnSound').textContent = soundOn ? '🔊' : '🔇';
+  $('btnSound').title = soundOn ? 'Sound is on' : 'Sound is off';
+  $('btnSound').setAttribute('aria-label', $('btnSound').title);
+}
+synth?.addEventListener?.('voiceschanged', renderSound);
+$('btnSound').onclick = () => {
+  soundOn = !soundOn;
+  try { sessionStorage.setItem('sound', soundOn ? 'on' : 'off'); } catch { /* not remembered */ }
+  renderSound();
+  speak('Sound on.'); // when it was switched off, this only cuts off what was being said
+};
+// The name and the child's line, or why it can't be seen now.
+const aloud = (o) => `${o.name}. ${o.alt < 0 ? 'It is not up in the sky right now.' : o.alt < minAlt() ? 'It is too low right now. Trees and houses are in the way.'
+  : tooFaint(o) ? 'It is too faint to see tonight.' : o.say}`;
+$('btnSay').onclick = () => speak(aloud(state.sel));
+
 // ---------------------------------------------------------------- view state
 const START_FOV = 60;
 const state = {
@@ -621,6 +661,7 @@ function select(o, { fly = false } = {}) {
   showPanel('info');
   renderInfo(); renderLeft(); renderEpButton();
   if (fly) { setFollow('free'); flyTo(() => o, { fov: Math.min(state.fov, 40) }); } else draw();
+  speak(aloud(o));
 }
 function renderInfo() {
   const o = state.sel;
@@ -818,16 +859,17 @@ function startCountdown(o) {
   let n = countdownSecs();
   $('cdTarget').textContent = o.name; $('cdNum').textContent = n;
   $('countdown').classList.remove('hidden');
+  speak(`Hands off! ${n}`);
   clearInterval(cdTimer);
   cdTimer = setInterval(() => {
     n--;
-    if (n > 0) { $('cdNum').textContent = n; return; }
+    if (n > 0) { $('cdNum').textContent = n; speak(`${n}`, { after: true }); return; }
     cancelCountdown();
     slewTo(o);
   }, 1000);
 }
 function cancelCountdown(msg) { clearInterval(cdTimer); cdTarget = null; $('countdown').classList.add('hidden'); if (msg) toast(msg); }
-$('cdCancel').onclick = () => cancelCountdown('Go-to cancelled.');
+$('cdCancel').onclick = () => { cancelCountdown('Go-to cancelled.'); hush(); };
 // End the go-to in progress. Each slew animates on its own, so clearing state.slewing isn't enough.
 function cancelSlew() {
   if (state.slewing) state.slewing.cancel = true;
@@ -844,6 +886,7 @@ function slewTo(o) {
   state.slewing = { cancel: false, to: o };
   const s = state.slewing;
   setTracking(null); $('trackName').textContent = o.name; $('roMotors').textContent = 'slewing…';
+  speak('It\'s moving. Hands behind your back.');
   (function step(t) {
     if (s.cancel) return;
     const k = Math.min(1, (t - t0) / dur), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
@@ -853,7 +896,9 @@ function slewTo(o) {
     if (k < 1) requestAnimationFrame(step);
     else {
       state.slewing = null; setTracking(o); draw();
-      toast(alignOpen() && o === align.target ? `Nearly there! Look for ${inText(o)} through the red-dot finder.` : `Arrived at ${o.name}! Look in the eyepiece 👀`);
+      if (alignOpen() && o === align.target) return toast(`Nearly there! Look for ${inText(o)} through the red-dot finder.`);
+      toast(`Arrived at ${o.name}! Look in the eyepiece 👀`);
+      speak(`We're here! Look in the little eyepiece. Don't touch, just look.`);
     }
   })(t0);
 }
@@ -916,6 +961,7 @@ function estop() {
   releaseStick();
   setTracking(null);
   toast('🛑 Stopped. Telescope motors are off.');
+  speak('Stopped.');
 }
 // STOP acts when it is pressed, not on release: with another finger down, Chrome sends no click at all.
 for (const b of [$('btnEstop'), $('cdStop')]) {
@@ -1017,7 +1063,7 @@ const inText = (o) => o.name.replace(/^The /, 'the ');
 const dirWord = (o) => ({ N: 'north', NE: 'north-east', E: 'east', SE: 'south-east', S: 'south', SW: 'south-west', W: 'west', NW: 'north-west' })[compassDir(o.az)];
 const howToSpot = (o) => (o.type === 'moon' ? 'You can\'t mistake it.' : o.type === 'planet' ? 'It looks like a bright star that doesn\'t twinkle.' : 'It is one of the brightest stars, and it twinkles.');
 const alignOpen = () => !$('alignCard').classList.contains('hidden');
-function closeAlignCard() { $('alignCard').classList.add('hidden'); document.body.classList.remove('aligning'); draw(); }
+function closeAlignCard() { $('alignCard').classList.add('hidden'); document.body.classList.remove('aligning'); hush(); draw(); }
 // The card for the target steps. It shows only what is needed now: choose and go, or centre.
 function renderAlignCard() {
   const second = align.step === 3, list = alignChoices();
@@ -1052,6 +1098,10 @@ function renderAlignCard() {
   $('alignCard').classList.remove('hidden');
   document.body.classList.add('aligning');
   draw(); // the map makes room for the card
+  // Aloud: the heading and the one instruction that matters. The go-to and STOP have their own words.
+  const now = !t ? 'Nothing bright is high enough right now.' : align.at === 'idle' ? 'Press the green button to go there.'
+    : align.at === 'there' ? `Drive with the joystick until the red dot is on ${inText(t)}.` : '';
+  if (now) speak(`${ALIGN_STEPS[align.step].t}${t ? `: ${inText(t)}` : ''}. ${now}`);
 }
 // The telescope started, stopped or arrived (called for every change of tracking, so also while the stick is held).
 function alignMoved(tracked) {
@@ -1229,3 +1279,4 @@ setFollow('scope', { instant: true });
 renderLeft();
 renderInfo();
 renderEpButton();
+renderSound();
