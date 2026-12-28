@@ -7,23 +7,45 @@
 //   4. our own bytes echo back on RX (TX and RX share one wire) — wait for the
 //      echo so we know the frame is fully on the wire, then release BUSY
 //   5. the motor controller claims BUSY and sends its reply
-import { FrameParser, encode, hex, describe } from './protocol.js';
+//
+// Everything on the bus takes turns, except STOP: stop() goes ahead of all queued work, cuts
+// short the wait for a reply in progress, and cancels moves and go-tos that haven't been sent.
+import { MC, FrameParser, encode, hex, describe } from './protocol.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** A STOP overtook this move or go-to, so it was not sent (or not sent again). */
+export class CancelledError extends Error {
+  constructor() {
+    super('cancelled by STOP');
+    this.name = 'CancelledError';
+  }
+}
+
+// When a STOP is waiting, a reply that is probably already on its way gets this long to arrive.
+const STOP_GRACE_MS = 60;
+
+const MOTION = new Set([MC.GOTO_FAST, MC.GOTO_SLOW, MC.MOVE_POS, MC.MOVE_NEG, MC.SET_POS_GUIDERATE, MC.SET_NEG_GUIDERATE]);
+const startsMotion = (cmd, data) =>
+  MOTION.has(cmd) && !((cmd === MC.MOVE_POS || cmd === MC.MOVE_NEG) && data[0] === 0);
 
 export class AuxBus extends EventTarget {
   constructor() {
     super();
     this.port = null;
     this.parser = new FrameParser();
-    this.waiters = new Set();
-    this.queue = Promise.resolve();
+    this.waiters = new Set(); // listeners for one matching frame
+    this.jobs = []; // queued bus work, in order
+    this.job = null; // the one running now
+    this.stops = new Map(); // axis address -> STOP still waiting for its ack
+    this.wakers = new Set(); // cut a wait short when a STOP arrives
     this.opts = {
       src: 0x20, // our address on the bus
       busyOut: 'dtr', // 'dtr' | 'rts' | 'none'
       senseBusy: true, // CTS wired to BUSY
       echoTimeoutMs: 80, // default FTDI latency timer is 16 ms
       replyTimeoutMs: 400,
+      stopReplyMs: 150, // for STOP: short, so a silent axis can't hold up the other one
       retries: 2,
     };
     this.stats = { tx: 0, echo: 0, noEcho: 0, rx: 0, timeouts: 0, bad: 0, junk: 0 };
@@ -70,7 +92,7 @@ export class AuxBus extends EventTarget {
     } catch {}
     this.port = null;
     this.closing = false;
-    for (const w of this.waiters) w.reject(new Error('port closed'));
+    for (const w of this.waiters) w.hit(null);
     this.waiters.clear();
     this.log('info', 'port closed');
   }
@@ -110,25 +132,54 @@ export class AuxBus extends EventTarget {
       for (const w of [...this.waiters]) {
         if (w.match(f)) {
           this.waiters.delete(w);
-          clearTimeout(w.timer);
-          w.resolve(f);
+          w.hit(f);
         }
       }
       this.dispatchEvent(new CustomEvent('frame', { detail: f }));
     }
   }
 
-  waitFor(match, timeoutMs) {
-    let w;
-    const p = new Promise((resolve, reject) => {
-      w = { match, resolve, reject };
-      w.timer = setTimeout(() => {
-        this.waiters.delete(w);
-        resolve(null);
-      }, timeoutMs);
-    });
+  /** Start listening for a frame. Call this before sending; the clock starts in within(). */
+  listen(match) {
+    const w = { match };
+    w.got = new Promise((resolve) => { w.hit = resolve; });
     this.waiters.add(w);
-    return p;
+    return w;
+  }
+
+  /** The frame `w` was listening for, or null after `ms`. A STOP can cut the wait short. */
+  within(w, ms, yieldToStop = false) {
+    return new Promise((resolve) => {
+      const finish = (f) => {
+        clearTimeout(timer);
+        this.wakers.delete(hurry);
+        this.waiters.delete(w);
+        resolve(f);
+      };
+      const hurry = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => finish(null), Math.min(ms, STOP_GRACE_MS));
+      };
+      let timer = setTimeout(() => finish(null), ms);
+      if (yieldToStop) {
+        this.wakers.add(hurry);
+        if (this.stops.size) hurry();
+      }
+      w.got.then(finish);
+    });
+  }
+
+  /** Sleep that ends early when a STOP arrives. */
+  pause(ms) {
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        this.wakers.delete(done);
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      this.wakers.add(done);
+    });
   }
 
   // ---- control lines -------------------------------------------------------
@@ -155,26 +206,125 @@ export class AuxBus extends EventTarget {
   }
 
   // ---- transactions --------------------------------------------------------
-  /** Serialise bus access. */
-  exclusive(fn) {
-    const run = this.queue.then(fn, fn);
-    this.queue = run.catch(() => {});
-    return run;
+  /**
+   * Serialise bus access. `motion` marks work that can start the motors: an axis address, or
+   * 'any'. A STOP for that axis cancels it.
+   */
+  exclusive(fn, { motion = null } = {}) {
+    return new Promise((resolve, reject) => {
+      this.jobs.push({ fn, motion, cancelled: false, resolve, reject });
+      this.pump();
+    });
   }
 
-  /** Put raw bytes on the bus with the BUSY handshake. Returns true if echo seen. */
-  async writeFrame(bytes) {
+  async pump() {
+    if (this.pumping) return;
+    this.pumping = true;
+    while (this.stops.size || this.jobs.length) {
+      if (this.stops.size) {
+        await this.sendStops();
+        continue;
+      }
+      const job = (this.job = this.jobs.shift());
+      try {
+        job.resolve(await job.fn(job));
+      } catch (e) {
+        job.reject(e);
+      }
+      this.job = null;
+    }
+    this.pumping = false;
+  }
+
+  /**
+   * Stop axes now, ahead of everything else on the bus.
+   * @param {number[]} dsts axis addresses
+   * @returns {Promise<boolean[]>} for each axis, whether it acknowledged the stop
+   */
+  stop(dsts, { retries = 4 } = {}) {
+    if (!this.port) return Promise.resolve(dsts.map(() => false));
+    // A move still in the queue must not run after the stop and start the motor again.
+    const overtaken = (j) => j.motion === 'any' || dsts.includes(j.motion);
+    const dropped = this.jobs.filter(overtaken);
+    this.jobs = this.jobs.filter((j) => !overtaken(j));
+    for (const j of dropped) j.reject(new CancelledError());
+    if (this.job && overtaken(this.job)) this.job.cancelled = true;
+
+    const acks = dsts.map((dst) => new Promise((resolve) => {
+      const s = this.stops.get(dst) ?? { waiting: [] };
+      s.left = retries + 1;
+      s.waiting.push(resolve);
+      this.stops.set(dst, s);
+    }));
+    for (const wake of [...this.wakers]) wake();
+    this.pump();
+    return Promise.all(acks);
+  }
+
+  /** Send every pending STOP: one try per axis per round, the newest first. */
+  async sendStops() {
+    while (this.stops.size) {
+      for (const [dst, s] of [...this.stops].sort((a, b) => b[1].left - a[1].left)) {
+        s.left--;
+        let ack = null;
+        try {
+          ack = await this.exchange(
+            encode(this.opts.src, dst, MC.MOVE_POS, [0]),
+            this.replyFrom(dst, MC.MOVE_POS),
+            Math.min(this.opts.replyTimeoutMs, this.opts.stopReplyMs),
+          );
+        } catch (e) {
+          this.log('error', `STOP to 0x${dst.toString(16)}: ${e.message}`);
+        }
+        if (ack || s.left <= 0 || !this.port) {
+          this.stops.delete(dst);
+          for (const resolve of s.waiting) resolve(!!ack);
+        }
+      }
+      if (this.stops.size) await this.pause(100); // HBG3: retry after >=100 ms
+    }
+  }
+
+  /** Called by a running job wherever a STOP may go first. */
+  async letStopsPass(job) {
+    if (this.stops.size) await this.sendStops();
+    if (job.cancelled) throw new CancelledError();
+  }
+
+  replyFrom(dst, cmd) {
+    return (f) => f.src === dst && f.dst === this.opts.src && f.cmd === cmd;
+  }
+
+  /** Send a frame and wait for its reply. The reply clock starts once the frame is sent. */
+  async exchange(bytes, match, timeoutMs, job = null) {
+    const w = this.listen(match);
+    try {
+      await this.writeFrame(bytes, job);
+      return await this.within(w, timeoutMs, !!job);
+    } finally {
+      this.waiters.delete(w);
+    }
+  }
+
+  /**
+   * Put raw bytes on the bus with the BUSY handshake. Returns true if echo seen.
+   * `job` is the queued work this belongs to; it lets a STOP go first. STOP itself has none.
+   */
+  async writeFrame(bytes, job = null) {
     if (!this.port) throw new Error('not connected');
+    if (job) await this.letStopsPass(job);
     if (this.opts.senseBusy && this.opts.busyOut !== 'none') {
       const t0 = performance.now();
       while (await this.busyIsLow()) {
         if (performance.now() - t0 > 250) throw new Error('bus busy (BUSY held low > 250 ms)');
         await sleep(5);
+        if (job) await this.letStopsPass(job);
       }
     }
-    const echo = this.waitFor((f) => sameBytes(f.raw, bytes), this.opts.echoTimeoutMs + bytes.length);
-    await this.setBusy(true);
+    const echo = this.listen((f) => sameBytes(f.raw, bytes));
     try {
+      await this.setBusy(true);
+      if (job?.cancelled) throw new CancelledError();
       const writer = this.port.writable.getWriter();
       try {
         await writer.write(bytes);
@@ -183,7 +333,7 @@ export class AuxBus extends EventTarget {
       }
       this.stats.tx++;
       this.log('tx', describeBytes(bytes), bytes);
-      const e = await echo;
+      const e = await this.within(echo, this.opts.echoTimeoutMs + bytes.length);
       if (e) this.stats.echo++;
       else {
         this.stats.noEcho++;
@@ -191,53 +341,58 @@ export class AuxBus extends EventTarget {
       }
       return !!e;
     } finally {
+      this.waiters.delete(echo);
       await this.setBusy(false);
     }
   }
 
   /**
    * Send a command to a device and wait for its reply.
+   * To stop a motor use stop(), which doesn't wait its turn.
    * @returns reply frame, or null if none (after retries)
+   * @throws {CancelledError} if it would move an axis that has since been told to stop
    */
   request(dst, cmd, data = [], { expectReply = true, timeoutMs, retries } = {}) {
     timeoutMs ??= this.opts.replyTimeoutMs;
     retries ??= this.opts.retries;
     const bytes = encode(this.opts.src, dst, cmd, data);
-    return this.exclusive(async () => {
+    return this.exclusive(async (job) => {
       for (let attempt = 0; attempt <= retries; attempt++) {
         if (attempt) {
           this.log('warn', `retry ${attempt}/${retries}`);
-          await sleep(100); // HBG3: retry after >=100 ms
+          await this.pause(100); // HBG3: retry after >=100 ms
         }
-        const reply = this.waitFor(
-          (f) => f.src === dst && f.dst === this.opts.src && f.cmd === cmd,
-          timeoutMs,
-        );
-        await this.writeFrame(bytes);
-        if (!expectReply) return null;
-        const r = await reply;
+        if (!expectReply) {
+          await this.writeFrame(bytes, job);
+          return null;
+        }
+        const r = await this.exchange(bytes, this.replyFrom(dst, cmd), timeoutMs, job);
         if (r) return r;
+        if (this.stops.size) {
+          attempt--; // cut short by a STOP, so this try doesn't count
+          continue;
+        }
         this.stats.timeouts++;
         this.log('warn', `no reply from 0x${dst.toString(16)} to cmd 0x${cmd.toString(16)}`);
       }
       return null;
-    });
+    }, { motion: startsMotion(cmd, data) ? dst : null });
   }
 
   /** Write arbitrary bytes and collect every frame seen for `listenMs`. */
   raw(bytes, listenMs = 400) {
-    return this.exclusive(async () => {
+    return this.exclusive(async (job) => {
       const seen = [];
       const onFrame = (e) => seen.push(e.detail);
       this.addEventListener('frame', onFrame);
       try {
-        const echoed = await this.writeFrame(Uint8Array.from(bytes));
-        await sleep(listenMs);
+        const echoed = await this.writeFrame(Uint8Array.from(bytes), job);
+        await this.pause(listenMs);
         return { echoed, frames: seen.filter((f) => !sameBytes(f.raw, bytes)) };
       } finally {
         this.removeEventListener('frame', onFrame);
       }
-    });
+    }, { motion: 'any' }); // raw bytes could be a move
   }
 
   /** Bench test without the mount: toggles BUSY output and reads it back on CTS. */
