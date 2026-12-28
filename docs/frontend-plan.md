@@ -115,7 +115,8 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
     toggles, sky darkness (Automatic from location, or City/Suburbs/Country/Very dark),
     countdown length, lowest altitude. Location and connection live only in the toolbar.
     Edits are staged: **Save N changes** turns the bar into an inline list of changes
-    (old → new) with **Confirm** / **Cancel**; **Undo** reverts edits. No modal, no PIN lock.
+    (old → new) with **Confirm** / **Cancel** (Cancel is where Save was, so a double tap
+    saves nothing); **Undo** reverts edits. No modal, no PIN lock.
     Sun safety is not a setting; it's always on.
 - **Overlays:** go-to countdown with Cancel and STOP; alignment wizard; connection help. The
   toolbar's STOP stays above all of them, and acts the moment it is pressed.
@@ -283,7 +284,8 @@ the browser's **Gamepad API**, with no driver or install.
 
 ### 5.6 Sky map behaviour
 - Follow modes:
-  - **Free:** drag or pinch to explore; any drag switches to Free.
+  - **Free:** drag or pinch to explore; any drag switches to Free (a press that moves less than
+    12 px is still a tap).
   - **Telescope:** map centred on the reticle.
   - **Device:** the map follows the phone or tablet held up to the sky (orientation sensors);
     needs the iOS permission tap.

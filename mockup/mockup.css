@@ -134,6 +134,9 @@ legend { color: var(--accent); font-size: 13px; padding: 0 4px; }
 .secondary.sm { padding: 4px 10px; font-size: 13px; }
 .savebar { position: sticky; bottom: -14px; background: var(--glass-solid); padding: 10px 0; margin-bottom: -14px; }
 .savebar .big { padding: 10px 16px; flex: 1; }
+/* Cancel takes the place where Save was, and Confirm goes above it: two quick taps can't save anything. */
+.confirming .savebtns { flex-direction: column; align-items: stretch; }
+.confirming .savebtns button { min-height: 44px; }
 .go:disabled, .secondary:disabled { opacity: .5; cursor: not-allowed; }
 .changes { list-style: none; padding: 0; margin: 10px 0; }
 .changes li { padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,.05); margin-bottom: 4px; }

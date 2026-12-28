@@ -412,10 +412,11 @@ function draw() {
 // ---------------------------------------------------------------- map interaction
 const pointers = new Map();
 let pinchStart = null, dragMoved = false;
+const TAP_SLOP = 12; // px a press may wobble and still be a tap
 let multiTouch = false; // two fingers were down during this gesture, so it can't end as a tap
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
   dragMoved = false;
   multiTouch = pointers.size > 1;
   if (pointers.size === 2) {
@@ -425,15 +426,16 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointermove', (e) => {
   const prev = pointers.get(e.pointerId); if (!prev) return;
-  const cur = { x: e.clientX, y: e.clientY };
+  const cur = { ...prev, x: e.clientX, y: e.clientY };
   pointers.set(e.pointerId, cur);
   if (pointers.size === 2 && pinchStart) {
     const [a, b] = [...pointers.values()];
     setFov(pinchStart.fov * pinchStart.d / Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)));
+    cur.x0 = cur.x; cur.y0 = cur.y; // the finger that stays down after a pinch may wobble too
     return;
   }
   const dx = cur.x - prev.x, dy = cur.y - prev.y;
-  if (Math.abs(dx) + Math.abs(dy) > 1) dragMoved = true;
+  if (Math.hypot(cur.x - cur.x0, cur.y - cur.y0) >= TAP_SLOP) dragMoved = true;
   if (!dragMoved) return;
   stopFly();
   setFollow('free');
@@ -1008,7 +1010,7 @@ function revertSettings() {
 }
 $('btnUndoSettings').onclick = () => { if (confirming) { confirming = false; refreshSaveBar(); } else revertSettings(); };
 $('btnSaveSettings').onclick = () => {
-  if (!confirming) { confirming = true; refreshSaveBar(); return; }
+  if (!confirming) { confirming = true; refreshSaveBar(); $('btnUndoSettings').focus(); return; } // focus: Enter twice cancels
   savedSettings = Object.fromEntries(settingEls.map((x) => [x.dataset.setting, keyOf(x)]));
   confirming = false;
   applySettings(); refreshSaveBar();
