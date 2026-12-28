@@ -113,6 +113,10 @@ h3 small { text-transform: none; letter-spacing: 0; color: var(--dim); font-weig
 .actions { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
 #btnGoto { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 76px; padding: 6px 14px; font-size: 22px; }
 #goIcon { font-size: 44px; line-height: 1; }
+/* Too faint tonight: not green, and a small way round it for the grown-up. */
+#btnGoto.faint, body.night #btnGoto.faint { background: #3a4152; color: var(--fg); box-shadow: none; font-size: 18px; }
+#btnGoto.faint #goIcon { opacity: .5; }
+#btnGoAnyway { justify-self: center; min-height: 44px; margin: -6px 0; padding: 0 16px; font-size: 13px; text-decoration: underline; }
 .big { padding: 14px; border-radius: 12px; font-size: 17px; font-weight: 700; }
 .go { background: var(--go); color: #03170c; }
 .go:disabled { background: #3a4152; color: var(--dim); cursor: not-allowed; }

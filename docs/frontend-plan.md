@@ -178,6 +178,9 @@ Pointing model:
    - it's within **15° of the Sun** (always enforced; not a setting),
    - the mount isn't aligned, or
    - it's outside the mechanical limits.
+
+   If the object is too faint tonight (§5.9), the button says so and doesn't move the telescope; a
+   small **Try anyway** link for the grown-up starts the normal go-to.
 3. **3 s or 5 s countdown overlay**, with optional spoken numbers (Speech Synthesis). Cancel or
    STOP.
 4. Slew: GOTO_FAST to near the target, then GOTO_SLOW for the final approach (Wayne found fast

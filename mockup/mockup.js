@@ -184,6 +184,8 @@ function seeing(o) {
   return { score, loss, why };
 }
 
+const tooFaint = (o) => seeing(o).loss > 0.6;
+
 // ---------------------------------------------------------------- view state
 const state = {
   az: 165, alt: 30, fov: 60, // map center & field (deg)
@@ -525,7 +527,7 @@ function renderLeft() {
     .filter((o) => !q || (o.name + ' ' + (o.cat || '') + ' ' + (o.con || '')).toLowerCase().includes(q))
     .sort((a, b) => b.alt - a.alt);
   $('objlist').innerHTML = rows.map((o) => { const sg = seeing(o); return (
-    `<li data-id="${o.id}" class="${o.alt < 0 || o.alt < minAlt() ? 'low' : ''} ${sg.loss > 0.6 ? 'faint' : ''} ${state.sel === o ? 'sel' : ''}"><span class="li-i">${o.icon}</span><span>${o.name}${o.cat && o.cat !== o.name ? ` <span class="dim">${o.cat}</span>` : ''}${sg.why && o.alt > 0 && o.alt >= minAlt() ? `<div class="tw">${sg.why}</div>` : ''}</span><span class="li-a">${o.alt < 0 ? 'set' : Math.round(o.alt) + '°'}</span></li>`); }).join('')
+    `<li data-id="${o.id}" class="${o.alt < 0 || o.alt < minAlt() ? 'low' : ''} ${tooFaint(o) ? 'faint' : ''} ${state.sel === o ? 'sel' : ''}"><span class="li-i">${o.icon}</span><span>${o.name}${o.cat && o.cat !== o.name ? ` <span class="dim">${o.cat}</span>` : ''}${sg.why && o.alt > 0 && o.alt >= minAlt() ? `<div class="tw">${sg.why}</div>` : ''}</span><span class="li-a">${o.alt < 0 ? 'set' : Math.round(o.alt) + '°'}</span></li>`); }).join('')
     + `<li class="dim" style="cursor:default">Real app: ~13,000 more from OpenNGC + online lookup</li>`;
   $('listCount').textContent = `${rows.length} shown`;
 }
@@ -575,7 +577,7 @@ function renderInfo() {
   const reachable = o.alt >= minAlt();
   const sg = seeing(o);
   vis.textContent = reachable
-    ? `${sg.loss > 0.6 ? '⚠' : '✅'} Up now: ${visibilityText(o)}. ${sg.why ? sg.why + '.' : 'Good time to look!'}`
+    ? `${tooFaint(o) ? '⚠' : '✅'} Up now: ${visibilityText(o)}. ${sg.why ? sg.why + '.' : 'Good time to look!'}`
     : o.alt < 0 ? `🌍 Below the horizon right now. (Real app: "rises at ${o.stats.Rises}")` : '⬇ Too low — trees and houses are in the way. Wait for it to rise higher.';
   // a reason not to go stays next to the button, where it can't scroll away
   $('goWhy').textContent = reachable ? '' : vis.textContent;
@@ -583,6 +585,10 @@ function renderInfo() {
   vis.classList.toggle('hidden', !reachable);
   $('goIcon').textContent = o.icon;
   $('btnGoto').disabled = !reachable;
+  const faint = reachable && tooFaint(o);
+  $('btnGoto').classList.toggle('faint', faint);
+  $('goText').textContent = faint ? 'Too faint to see tonight' : 'Go to it! 🚀';
+  $('btnGoAnyway').classList.toggle('hidden', !faint);
   renderEyepiece();
 }
 function renderEyepiece() {
@@ -673,7 +679,12 @@ document.querySelectorAll('[data-panel]').forEach((b) => b.onclick = () => showP
 
 // ---------------------------------------------------------------- goto + countdown + e-stop
 let cdTimer = null;
-$('btnGoto').onclick = () => { if (state.follow === 'free' && offTarget()) setFollow('scope'); startCountdown(state.sel); };
+const goToSelected = () => { if (state.follow === 'free' && offTarget()) setFollow('scope'); startCountdown(state.sel); };
+$('btnGoto').onclick = () => {
+  if (tooFaint(state.sel)) toast(`${state.sel.name} is too faint to see tonight. Let's pick something else!`);
+  else goToSelected();
+};
+$('btnGoAnyway').onclick = goToSelected;
 // a catalog object inside the eyepiece view around c, else "this spot"
 function targetAt(c) {
   const { tfov } = epNumbers(state.ep.f);
