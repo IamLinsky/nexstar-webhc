@@ -131,7 +131,7 @@ legend { color: var(--accent); font-size: 13px; padding: 0 4px; }
 
 /* joystick */
 .joywrap { display: grid; place-items: center; margin: 14px 0; }
-.joy { position: relative; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.08), rgba(255,255,255,.02)); border: 2px solid var(--line); touch-action: none; }
+.joy { position: relative; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.08), rgba(255,255,255,.02)); border: 2px solid var(--line); touch-action: none; -webkit-user-select: none; user-select: none; }
 .joy .jl { position: absolute; color: var(--dim); font-size: 14px; }
 .jl.n { top: 8px; left: 50%; transform: translateX(-50%); } .jl.s { bottom: 8px; left: 50%; transform: translateX(-50%); }
 .jl.w { left: 10px; top: 50%; transform: translateY(-50%); } .jl.e { right: 10px; top: 50%; transform: translateY(-50%); }
@@ -153,6 +153,10 @@ legend { color: var(--accent); font-size: 13px; padding: 0 4px; }
 .cd-num { font-size: 120px; font-weight: 800; line-height: 1; color: var(--accent); margin: 10px 0; }
 .modal { position: relative; width: min(720px, 94vw); max-height: 88vh; overflow-y: auto; border-radius: 20px; padding: 22px 26px; }
 .modal .close { position: absolute; right: 12px; top: 10px; font-size: 18px; width: 36px; height: 36px; border-radius: 50%; }
+/* Dialogs sit below the toolbar, so STOP is never covered. The rest of the toolbar is off meanwhile. */
+#modal { top: calc(var(--top-h) + 16px); }
+#modal .modal { max-height: calc(100vh - var(--top-h) - 32px); }
+body.modal-open #toolbar > :not(#btnEstop):not(#btnNight) { opacity: .35; pointer-events: none; }
 .steps { display: flex; gap: 4px; margin: 6px 0 18px; }
 .steps .st { flex: 1; text-align: center; font-size: 12px; color: var(--dim); }
 .steps .st .b { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); margin-bottom: 4px; }
@@ -171,6 +175,9 @@ legend { color: var(--accent); font-size: 13px; padding: 0 4px; }
 /* ---------- night vision: tint EVERYTHING red, incl. emoji and canvas ---------- */
 body.night::after { content: ""; position: fixed; inset: 0; background: #ff0000; mix-blend-mode: multiply; pointer-events: none; z-index: 1000; }
 body.night { filter: brightness(.75); }
+/* The tint keeps only the red part of a colour: white text on red, or black text on green, would vanish. */
+body.night .estop { background: #fff; color: #000; }
+body.night .go:not(:disabled) { background: rgba(255,255,255,.08); color: #fff; box-shadow: inset 0 0 0 2px #fff; }
 
 /* ---------- tablet / narrow ---------- */
 @media (max-width: 1600px) {

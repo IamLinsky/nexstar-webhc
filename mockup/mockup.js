@@ -320,9 +320,10 @@ function draw() {
   }
   ctx.stroke(); ctx.lineWidth = 1;
   // min-altitude dashed line
+  const limit = minAlt();
   ctx.strokeStyle = 'rgba(240,168,58,0.35)'; ctx.setLineDash([6, 6]); ctx.beginPath(); started = false;
   for (let az = 0; az <= 360; az += 2) {
-    const p = project(az, 10);
+    const p = project(az, limit);
     if (!p) { started = false; continue; }
     if (!started) { ctx.moveTo(...p); started = true; } else ctx.lineTo(...p);
   }
@@ -483,15 +484,17 @@ document.querySelectorAll('[data-follow]').forEach((b) => b.onclick = () => setF
 // ---------------------------------------------------------------- left list
 const LABEL = { moon: 'Moon', planet: 'Planet', star: 'Star', cluster: 'Star cluster', nebula: 'Nebula', galaxy: 'Galaxy' };
 let filter = 'all';
+// "Lowest height" as saved in Setup
+const minAlt = () => Number(savedSettings['Lowest height']);
 function visibilityText(o) {
   if (o.alt < 0) return 'Below the horizon';
-  if (o.alt < 10) return 'Too low right now';
+  if (o.alt < minAlt()) return 'Too low right now';
   return `${Math.round(o.alt)}° up · ${['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(o.az / 45) % 8]}`;
 }
 function renderLeft() {
   const lv = skyLevel(), moon = OBJECTS.find((x) => x.id === 'moon');
   $('skyCond').innerHTML = `${lv.icon} <b>${lv.name}</b> <span class="dim">(Bortle ${lv.bortle}${skySetting === 'auto' ? ', from location' : ''})</span> · 🌔 Moon ${Math.round(MOON.illum * 100)}% ${moon.alt > 0 ? '<span class="dim">and up</span>' : '<span class="dim">set</span>'}`;
-  const tiles = OBJECTS.filter((o) => o.alt > 20).map((o) => ({ o, ...seeing(o) }))
+  const tiles = OBJECTS.filter((o) => o.alt > 20 && o.alt >= minAlt()).map((o) => ({ o, ...seeing(o) }))
     .filter((t) => t.score >= 3.5).sort((a, b) => b.score - a.score).slice(0, 8);
   $('highlights').innerHTML = tiles.map(({ o, why }) =>
     `<button class="tile ${state.sel === o ? 'sel' : ''}" data-id="${o.id}"><span class="ti">${o.icon}</span><span><div class="tn">${o.name}</div><div class="ta">${visibilityText(o)}</div>${why ? `<div class="tw">${why}</div>` : ''}</span></button>`).join('');
@@ -500,7 +503,7 @@ function renderLeft() {
     .filter((o) => !q || (o.name + ' ' + (o.cat || '') + ' ' + (o.con || '')).toLowerCase().includes(q))
     .sort((a, b) => b.alt - a.alt);
   $('objlist').innerHTML = rows.map((o) => { const sg = seeing(o); return (
-    `<li data-id="${o.id}" class="${o.alt < 10 ? 'low' : ''} ${sg.loss > 0.6 ? 'faint' : ''} ${state.sel === o ? 'sel' : ''}"><span class="li-i">${o.icon}</span><span>${o.name}${o.cat && o.cat !== o.name ? ` <span class="dim">${o.cat}</span>` : ''}${sg.why && o.alt > 10 ? `<div class="tw">${sg.why}</div>` : ''}</span><span class="li-a">${o.alt < 0 ? 'set' : Math.round(o.alt) + '°'}</span></li>`); }).join('')
+    `<li data-id="${o.id}" class="${o.alt < 0 || o.alt < minAlt() ? 'low' : ''} ${sg.loss > 0.6 ? 'faint' : ''} ${state.sel === o ? 'sel' : ''}"><span class="li-i">${o.icon}</span><span>${o.name}${o.cat && o.cat !== o.name ? ` <span class="dim">${o.cat}</span>` : ''}${sg.why && o.alt > 0 && o.alt >= minAlt() ? `<div class="tw">${sg.why}</div>` : ''}</span><span class="li-a">${o.alt < 0 ? 'set' : Math.round(o.alt) + '°'}</span></li>`); }).join('')
     + `<li class="dim" style="cursor:default">Real app: ~13,000 more from OpenNGC + online lookup</li>`;
   $('listCount').textContent = `${rows.length} shown`;
 }
@@ -532,7 +535,7 @@ function renderInfo() {
   const stats = { ...o.stats, 'Height in sky': o.alt < 0 ? 'below horizon' : `${o.alt.toFixed(0)}°`, Brightness: o.stats.Brightness || `mag ${o.mag}` };
   $('infoStats').innerHTML = Object.entries(stats).map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
   const vis = $('infoVis');
-  const reachable = o.alt >= 10;
+  const reachable = o.alt >= minAlt();
   vis.className = `visibility ${reachable ? '' : 'bad'}`;
   const sg = seeing(o);
   vis.textContent = reachable
@@ -642,8 +645,7 @@ function pointHere() {
   const c = { az: state.az, alt: state.alt };
   const { tfov } = epNumbers(state.ep.f);
   if (angSep(c, state.scope) < tfov / 2) return trackSpot(); // already there: just (re)start tracking
-  const minAlt = Number(document.querySelector('[data-setting="Lowest height"]').value) || 10;
-  if (c.alt < minAlt) return toast(`⬇ That spot is too low (below ${minAlt}°). Pick somewhere higher in the sky.`);
+  if (c.alt < minAlt()) return toast(`⬇ That spot is too low (below ${minAlt()}°). Pick somewhere higher in the sky.`);
   const target = targetAt(c);
   if (target.type !== 'spot') select(target);
   startCountdown(target);
@@ -664,9 +666,14 @@ function startCountdown(o) {
 function cancelCountdown(msg) { clearInterval(cdTimer); $('countdown').classList.add('hidden'); if (msg) toast(msg); }
 $('cdCancel').onclick = () => cancelCountdown('Go-to cancelled.');
 $('cdStop').onclick = () => estop();
+// End the go-to in progress. Each slew animates on its own, so clearing state.slewing isn't enough.
+function cancelSlew() {
+  if (state.slewing) state.slewing.cancel = true;
+  state.slewing = null;
+}
 function slewTo(o) {
-  setTracking(null);
-  $('roMotors').textContent = 'slewing…';
+  cancelSlew(); // a new go-to replaces the one in progress…
+  releaseStick(); // …and takes over from the stick
   const from = { ...state.scope };
   let daz = ((o.az - from.az + 540) % 360) - 180;
   const dalt = o.alt - from.alt;
@@ -715,26 +722,36 @@ $('trackMenu').addEventListener('click', (e) => {
 });
 function estop() {
   cancelCountdown();
-  if (state.slewing) state.slewing.cancel = true;
-  state.slewing = null;
+  cancelSlew();
+  releaseStick();
   setTracking(null);
   toast('🛑 Stopped. Telescope motors are off.');
 }
 $('btnEstop').onclick = estop;
+// Space types a space only in a text box. On a slider, menu, tick box or number it means STOP.
+const isTextBox = (el) => el.matches('input[type="search"], input[type="text"]');
 document.addEventListener('keydown', (e) => {
-  if (e.target.matches('input, select')) return;
-  if (e.key === ' ' || e.key === 'Escape') { e.preventDefault(); estop(); }
+  if (e.key !== 'Escape' && (e.key !== ' ' || isTextBox(e.target))) return;
+  e.preventDefault();
+  if (!e.repeat) estop();
 });
 
 // ---------------------------------------------------------------- joystick (mock: moves reticle)
-(() => {
+// Lets go of the stick for the user: after a STOP it has to be pressed again to move.
+const releaseStick = (() => {
   const joy = $('joy'), knob = $('knob');
   let active = null, vec2 = [0, 0], raf = null;
   const R = 110 - 38;
   function setKnob(x, y) { knob.style.transform = `translate(${x}px, ${y}px)`; }
-  joy.addEventListener('pointerdown', (e) => { joy.setPointerCapture(e.pointerId); active = e.pointerId; move(e); loop(); });
+  joy.addEventListener('pointerdown', (e) => {
+    if (active !== null) return; // a second finger doesn't take over, or start a second loop
+    joy.setPointerCapture(e.pointerId); active = e.pointerId;
+    cancelSlew(); // the stick takes over from a go-to
+    move(e); loop();
+  });
   joy.addEventListener('pointermove', (e) => { if (e.pointerId === active) move(e); });
-  const end = () => { active = null; vec2 = [0, 0]; setKnob(0, 0); cancelAnimationFrame(raf); $('roMotors').textContent = 'idle'; };
+  const release = () => { active = null; vec2 = [0, 0]; setKnob(0, 0); cancelAnimationFrame(raf); $('roMotors').textContent = 'idle'; };
+  const end = (e) => { if (e.pointerId === active) release(); };
   joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
   function move(e) {
     const b = joy.getBoundingClientRect();
@@ -744,17 +761,19 @@ document.addEventListener('keydown', (e) => {
   }
   function loop() {
     raf = requestAnimationFrame(loop);
-    if (!active) return;
     const max = Number($('maxRate').value);
     const mag = Math.hypot(...vec2), rate = Math.round(mag * max);
     $('roMotors').textContent = rate ? `rate ${rate} → AZM ${vec2[0] > 0.15 ? '+' : vec2[0] < -0.15 ? '−' : '0'} ALT ${vec2[1] > 0.15 ? '+' : vec2[1] < -0.15 ? '−' : '0'}` : 'idle';
     const degPerFrame = [0, 0.0005, 0.001, 0.003, 0.01, 0.03, 0.08, 0.15, 0.3, 0.5][rate] * 4;
     state.scope.az = (state.scope.az + vec2[0] * degPerFrame + 360) % 360;
-    state.scope.alt = Math.max(-5, Math.min(90, state.scope.alt + vec2[1] * degPerFrame));
+    // can't go below the lowest height; if it's already lower, it can only go up
+    const floor = Math.min(state.scope.alt, minAlt());
+    state.scope.alt = Math.max(floor, Math.min(90, state.scope.alt + vec2[1] * degPerFrame));
     setTracking(null);
     if (state.follow === 'scope') { state.az = state.scope.az; state.alt = state.scope.alt; }
     draw();
   }
+  return release;
 })();
 $('maxRate').oninput = () => $('maxRateVal').textContent = $('maxRate').value;
 
@@ -767,8 +786,8 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.rem
 
 // ---------------------------------------------------------------- modals
 const modal = $('modal'), body = $('modalBody');
-function openModal(html, onMount) { body.innerHTML = html; modal.classList.remove('hidden'); onMount?.(body); }
-function closeModal() { modal.classList.add('hidden'); }
+function openModal(html, onMount) { body.innerHTML = html; modal.classList.remove('hidden'); document.body.classList.add('modal-open'); onMount?.(body); }
+function closeModal() { modal.classList.add('hidden'); document.body.classList.remove('modal-open'); }
 modal.addEventListener('click', (e) => { if (e.target === modal || e.target.closest('[data-close]')) closeModal(); });
 
 const ALIGN_STEPS = [
@@ -867,6 +886,10 @@ function refreshSaveBar() {
   save.textContent = confirming ? '✓ Confirm' : n ? `Save ${n} change${n > 1 ? 's' : ''}` : 'Save changes';
   undo.textContent = confirming ? 'Cancel' : 'Undo';
 }
+// Keep a typed number inside its limits; a blank box goes back to the saved value.
+settingEls.filter((el) => el.type === 'number').forEach((el) => el.addEventListener('change', () => {
+  el.value = el.value === '' ? savedSettings[el.dataset.setting] : Math.max(Number(el.min), Math.min(Number(el.max), Number(el.value)));
+}));
 settingEls.forEach((el) => { el.addEventListener('change', refreshSaveBar); el.addEventListener('input', refreshSaveBar); });
 document.querySelectorAll('.ep-item .rm').forEach((b) => b.onclick = () => {
   const cb = b.closest('.ep-item').querySelector('input');
