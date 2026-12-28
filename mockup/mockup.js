@@ -132,6 +132,8 @@ const OBJECTS = [
     fact: 'A famous pair in the Big Dipper\'s handle. Long ago, people tested their eyes by trying to see both stars.', stats: { Distance: '83 light years' } },
 ];
 for (const o of OBJECTS) Object.assign(o, radecToAltAz(o.ra, o.dec));
+// More than a dot in the telescope, so worth a tile. Of the stars, only the double Mizar & Alcor.
+for (const o of OBJECTS) o.moreThanDot = o.type !== 'star' || o.id === 'mizar';
 for (const o of OBJECTS) o.lp ??= 0; // 0 = not affected by city lights / moonlight (Moon, planets, stars)
 const STAR_POS = Object.fromEntries(STARS.map(([n, ra, dec, mag]) => [n, { n, mag, ...radecToAltAz(ra, dec) }]));
 // faint filler stars (deterministic)
@@ -570,8 +572,13 @@ const brightnessWord = (mag) => (mag < 2.5 ? 'very easy' : mag < 4.5 ? 'easy' : 
 function renderLeft() {
   const lv = skyLevel(), moon = OBJECTS.find((x) => x.id === 'moon');
   $('skyCond').innerHTML = `${lv.icon} <b>${lv.name}</b> ${skySetting === 'auto' ? '<span class="dim">(from location)</span> ' : ''}· 🌖 Moon ${Math.round(MOON.illum * 100)}% ${moon.alt > 0 ? '<span class="dim">and up</span>' : '<span class="dim">set</span>'}`;
-  const tiles = OBJECTS.filter((o) => o.alt > 20 && o.alt >= minAlt()).map((o) => ({ o, ...seeing(o) }))
-    .filter((t) => t.score >= 3.5).sort((a, b) => b.score - a.score).slice(0, 8);
+  // At most six tiles. The showpieces always get one while the telescope may point at them; the rest must be
+  // 20° up, show well tonight and be more than a dot. The Moon comes first, then the best score.
+  const showpiece = (o) => ['moon', 'jupiter', 'saturn', 'venus'].includes(o.id);
+  const tiles = OBJECTS.filter((o) => o.alt >= minAlt()).map((o) => ({ o, ...seeing(o) }))
+    .filter((t) => showpiece(t.o) || (t.o.moreThanDot && t.o.alt > 20 && t.score >= 3.5))
+    .sort((a, b) => showpiece(b.o) - showpiece(a.o) || b.score - a.score).slice(0, 6)
+    .sort((a, b) => (b.o.id === 'moon') - (a.o.id === 'moon') || b.score - a.score);
   $('highlights').innerHTML = tiles.map(({ o, why }) =>
     `<button class="tile ${state.sel === o ? 'sel' : ''}" data-id="${o.id}"><span class="ti">${o.icon}</span><span><div class="tn">${o.name}</div><div class="ta">${visibilityText(o)}</div>${why ? `<div class="tw">${why}</div>` : ''}</span></button>`).join('');
   const q = $('search').value.trim().toLowerCase();

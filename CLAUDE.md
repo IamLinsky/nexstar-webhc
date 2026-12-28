@@ -98,7 +98,8 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
     "Pause tracking";
   - location/time, night mode, **STOP**.
 - **Left panel:** search, filter chips, a sky conditions line (light pollution + Moon),
-  "Tonight's best" tiles ranked by wow × visibility tonight, and the full object list.
+  up to six "Tonight's best" tiles (the Moon first, then wow × visibility tonight), and the full
+  object list.
 - **Right panel tabs:**
   - **Info:** one big sentence for the child, a longer fact, a simulated view for the eyepiece that is
     in (with a best-eyepiece suggestion), stats, Go to it!

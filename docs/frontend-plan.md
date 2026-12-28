@@ -98,8 +98,8 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
   while a game controller is connected and opens its button map (§5.5.1). No gear button: Setup
   is a right-panel tab.
 - **Left:** search box, filter chips (Planets, Stars, Clusters, Nebulae, Galaxies), a **sky
-  conditions line** (darkness + Moon), then **Tonight's best** tiles (> 20° up, ranked by "wow"
-  × how well it shows tonight, see §5.9), then the full list sorted by altitude, with low, set or
+  conditions line** (darkness + Moon), then **Tonight's best** tiles (at most six, never a star that is
+  only a dot: the Moon first, then by "wow" × how well it shows tonight, see §5.9), then the full list sorted by altitude, with low, set or
   washed-out objects greyed and labelled ("Too faint with tonight's sky", "Moon too close").
   Picking from the list or tiles **flies the map** to the object and switches to Free.
 - **Right:** tabbed panels.
@@ -345,6 +345,8 @@ sunset.
     it (City / Suburbs / Country / Very dark), e.g. at a dark site with no internet.
   - Moon: illumination × above-horizon, plus extra for objects within ~35° of it
     (astronomy-engine gives phase, position and rise/set).
+- The Moon, Jupiter, Saturn and Venus have a tile whenever they are above the lowest height. Anything else
+  must be > 20° up and more than a dot in the telescope (planets, clusters, nebulae, galaxies, wide doubles).
 - Objects that score too low drop out of the tiles; the list keeps them, greyed, with the reason.
 - Later: also add twilight (Sun altitude) and the cloud forecast from Open-Meteo.
 
