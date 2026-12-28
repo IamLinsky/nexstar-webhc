@@ -368,9 +368,11 @@ function draw() {
   const rFov = Math.max(6, (tfov / 2) * pxPerDeg());
   const off = offTarget();
   if (off) {
-    ctx.strokeStyle = 'rgba(200,205,220,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
-    ctx.beginPath(); ctx.arc(CX, CY, rFov, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-    ctx.beginPath(); ctx.moveTo(CX - 5, CY); ctx.lineTo(CX + 5, CY); ctx.moveTo(CX, CY - 5); ctx.lineTo(CX, CY + 5); ctx.stroke();
+    // Only a dashed ring and a dot. Never a cross: inside a small ring its arms join the dashes into a swastika.
+    const dashes = Math.max(12, Math.round((rFov * 2 * Math.PI) / 9)), step = (rFov * 2 * Math.PI) / dashes;
+    ctx.strokeStyle = ctx.fillStyle = 'rgba(200,205,220,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([step * 0.55, step * 0.45]);
+    ctx.beginPath(); ctx.arc(CX, CY, rFov, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(CX, CY, 1.8, 0, 7); ctx.fill();
     ctx.lineWidth = 1;
   }
   // telescope reticle + eyepiece FoV circle (red) where the telescope is pointing
