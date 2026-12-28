@@ -181,6 +181,7 @@ const state = {
   sel: OBJECTS.find((o) => o.id === 'm42'),
   tracking: null, // the object being followed, or null
   showLines: true,
+  showNames: true,
   ep: { f: 21 },
   slewing: null,
 };
@@ -281,7 +282,7 @@ function draw() {
     const p = project(s.az, s.alt); if (!p) continue;
     ctx.fillStyle = '#fff';
     ctx.beginPath(); ctx.arc(p[0], p[1], starR(s.mag), 0, 7); ctx.fill();
-    if (s.mag < 1.7 || state.fov < 30) { ctx.fillStyle = C.label; ctx.fillText(s.n, p[0] + 6, p[1] - 4); }
+    if (state.showNames && (s.mag < 1.7 || state.fov < 30)) { ctx.fillStyle = C.label; ctx.fillText(s.n, p[0] + 6, p[1] - 4); }
   }
   // catalog objects (non-star)
   for (const o of OBJECTS) {
@@ -302,7 +303,7 @@ function draw() {
       if (o.type === 'galaxy') ctx.ellipse(p[0], p[1], r, r * 0.4, 0.6, 0, 7); else ctx.arc(p[0], p[1], r, 0, 7);
       ctx.stroke(); ctx.setLineDash([]);
     }
-    ctx.fillStyle = C.accent; ctx.fillText(o.name, p[0] + 10, p[1] + 14);
+    if (state.showNames) { ctx.fillStyle = C.accent; ctx.fillText(o.name, p[0] + 10, p[1] + 14); }
   }
 
   // ground + horizon (drawn after sky objects so it hides what is below)
@@ -878,7 +879,11 @@ function pendingChanges() {
   });
 }
 function refreshSaveBar() {
-  document.querySelectorAll('.ep-item').forEach((row) => { const cb = row.querySelector('input'); if (cb) row.classList.toggle('removed', !cb.checked); });
+  document.querySelectorAll('.ep-item').forEach((row) => {
+    const cb = row.querySelector('input'), b = row.querySelector('.rm'); if (!cb) return;
+    row.classList.toggle('removed', !cb.checked);
+    b.textContent = cb.checked ? '✕' : '↺'; b.title = cb.checked ? 'Remove this eyepiece' : 'Keep this eyepiece';
+  });
   const ch = pendingChanges(), n = ch.length;
   if (!n) confirming = false;
   $('panel-setup').classList.toggle('confirming', confirming);
@@ -897,7 +902,6 @@ settingEls.forEach((el) => { el.addEventListener('change', refreshSaveBar); el.a
 document.querySelectorAll('.ep-item .rm').forEach((b) => b.onclick = () => {
   const cb = b.closest('.ep-item').querySelector('input');
   cb.checked = !cb.checked;
-  b.textContent = cb.checked ? '✕' : '↺'; b.title = cb.checked ? 'Remove this eyepiece' : 'Keep this eyepiece';
   refreshSaveBar();
 });
 function revertSettings() {
@@ -905,7 +909,6 @@ function revertSettings() {
     const v = savedSettings[el.dataset.setting];
     if (el.type === 'checkbox') el.checked = v === 'on'; else el.value = v;
   }
-  document.querySelectorAll('.ep-item .rm').forEach((b) => { b.textContent = '✕'; b.title = 'Remove this eyepiece'; });
   refreshSaveBar();
 }
 $('btnUndoSettings').onclick = () => { if (confirming) { confirming = false; refreshSaveBar(); } else revertSettings(); };
@@ -919,6 +922,7 @@ $('btnSaveSettings').onclick = () => {
 function applySettings() {
   skySetting = savedSettings['Sky darkness'];
   state.showLines = savedSettings['Constellation lines'] === 'on';
+  state.showNames = savedSettings['Names'] === 'on';
   if (!epChoices().some((c) => c.f === state.ep.f) && epChoices().length) state.ep.f = epChoices().at(-1).f;
   renderLeft(); renderInfo(); renderEpButton(); draw();
 }
