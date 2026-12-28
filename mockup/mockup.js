@@ -221,7 +221,8 @@ function updateBasis() {
   // centre the projection in the area not covered by the side panels / toolbar
   const lp = $('left'), rp = $('right'), tb = $('toolbar');
   const side = (el) => el.offsetWidth > 0 && el.offsetWidth < W * 0.6; // docked at a side (not hidden, not bottom sheet)
-  const lx = side(lp) ? lp.getBoundingClientRect().right : 0;
+  const drawer = $('btnFind').offsetWidth > 0; // the list opens over the map, so the map doesn't make room for it
+  const lx = side(lp) && !drawer ? lp.getBoundingClientRect().right : 0;
   const rx = side(rp) ? rp.getBoundingClientRect().left : W;
   const ty = tb.getBoundingClientRect().bottom;
   const by = side(rp) || rp.offsetWidth === 0 ? H : rp.getBoundingClientRect().top;
@@ -521,7 +522,20 @@ function renderLeft() {
 $('left').addEventListener('click', (e) => {
   const el = e.target.closest('[data-id]'); if (!el) return;
   select(OBJECTS.find((o) => o.id === el.dataset.id), { fly: true });
+  openLeft(false);
 });
+// Phones: the list is a drawer, opened by the Find button (which only shows there).
+function openLeft(open) {
+  if (open === document.body.classList.contains('left-open')) return;
+  document.body.classList.toggle('left-open', open);
+  $('btnFind').setAttribute('aria-expanded', open);
+  if (!open) $('search').blur(); // so Space means STOP again, not a space in the hidden search box
+}
+$('btnFind').onclick = () => openLeft(!document.body.classList.contains('left-open'));
+$('btnLeftClose').onclick = $('leftShade').onclick = () => openLeft(false);
+$('skyCond').addEventListener('click', () => openLeft(false)); // it opens Setup, which the drawer would hide
+$('search').addEventListener('input', () => { $('left').scrollTop = 0; });
+window.addEventListener('resize', () => { if (!$('btnFind').offsetWidth) openLeft(false); });
 $('search').addEventListener('input', renderLeft);
 $('skyCond').onclick = () => { showPanel('setup'); $('setSky').focus(); toast('Sky darkness is set in Setup. Automatic uses a light-pollution map for your location.'); };
 document.querySelectorAll('.fchip').forEach((b) => b.onclick = () => {

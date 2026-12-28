@@ -13,6 +13,7 @@
   <!-- ============================== TOP TOOLBAR ============================== -->
   <header id="toolbar" class="glass">
     <div class="brand">🔭 <b>[App name]</b><span class="mock-tag">MOCKUP</span></div>
+    <button id="btnFind" class="chip" title="Find something to look at" aria-label="Find something to look at" aria-controls="left" aria-expanded="false">🔍 <b>Find</b></button>
 
     <div class="tb-scroll">
     <button class="chip ok" data-open="connect" title="Telescope connection">
@@ -46,6 +47,7 @@
   <aside id="left" class="glass">
     <div class="search">
       <input id="search" type="search" placeholder="🔍 Find a star, planet, galaxy…" />
+      <button id="btnLeftClose" class="icon" title="Close" aria-label="Close">✕</button>
     </div>
     <div class="filters">
       <button class="fchip on" data-f="all">All</button>
@@ -61,6 +63,9 @@
     <h3>Everything else <small id="listCount"></small></h3>
     <ul id="objlist" class="list"></ul>
   </aside>
+
+  <!-- phones: catches taps beside the open drawer -->
+  <div id="leftShade"></div>
 
   <!-- ============================== RIGHT: PANELS ============================== -->
   <aside id="right" class="glass">
