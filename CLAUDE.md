@@ -29,6 +29,8 @@ browser talks straight to the mount's two motor controllers over the **AUX bus**
 | `docs/wiring.md` | RJ12 pinout, meter procedure, FT232RL interface circuits (diodes or 74HC125) |
 | `docs/aux-protocol.md` | AUX bus protocol notes, command table, sources, open questions to verify on hardware |
 | `docs/frontend-plan.md` | **Design source of truth for the real app**: platforms, libraries and data, layout, flows, safety, game controller, storage/offline, architecture, milestones, open questions |
+| `docs/first-night-checklist.md` | Draft one-page checklist for the grown-up: before the child comes out, with the child, when something goes wrong |
+| `docs/review-age-5.md` | Ranked review of the project against "a 5-year-old with a parent": what was built on the `age-5` branch, what is proposed, what needs the mount |
 | `.claude/launch.json` | Preview server config named `static` (Python http.server on port 8000) |
 
 ## Running it

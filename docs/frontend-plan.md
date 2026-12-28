@@ -12,8 +12,9 @@ wording.
 ## 1. Principles
 
 1. **Safe first.** Never point at or near the Sun. Count down before every go-to. A big STOP is
-   always on screen (and the Space key). Motors stop if the page loses focus or the connection
-   drops.
+   always on screen (and the Space key). The app stops the motors if the page loses focus. It
+   cannot stop them once the cable is out or the laptop has frozen: then the mount's power switch
+   is the emergency stop, and the app says so.
 2. **Kid-readable.** Big touch targets, short sentences, emoji and icons, "up / down / left /
    right" rather than "Alt / Az". Numbers and jargon live behind a "grown-up details" expander.
 3. **Honest expectations.** Show what the object will *really* look like in the eyepiece
@@ -137,8 +138,11 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
    filtered to FTDI.
 2. The app pings 0x10 and 0x11. "Motors answered ✓ (v5.21)" or plain-language troubleshooting:
    power on? cable in the HC socket? bench test link.
-3. Later visits connect automatically. If the cable is pulled, everything stops and a banner
-   offers to reconnect.
+3. Later visits connect automatically. If the cable is pulled, the app can no longer reach the
+   motors: a move that was under way **keeps going** until the mount is switched off (a MOVE runs
+   until it gets a stop; see issue #3). A large, lasting banner says "If the telescope is still
+   moving, switch it off at the mount" and offers to reconnect. On reconnecting, the app sends a
+   STOP to both axes before anything else.
 4. **Practice mode** (simulated mount) is always available and is the default when no adapter is
    present. Good for daytime learning and iPad.
 
