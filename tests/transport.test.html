@@ -15,7 +15,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Echoes every frame like the shared DATA wire, and answers for each axis unless it is `silent`.
 class FakePort {
-  constructor({ silent = [], replyMs = 15 } = {}) {
+  constructor({ silent = [], replyMs = 15, echoMs = 5 } = {}) {
     this.silent = silent;
     this.sent = []; // { t, dst, cmd, data }
     this.busyUntil = 0;
@@ -24,10 +24,10 @@ class FakePort {
       write: (bytes) => {
         const f = new FrameParser().push(bytes).frames[0];
         this.sent.push({ t: performance.now(), dst: f.dst, cmd: f.cmd, data: [...f.data] });
-        setTimeout(() => this.receive(bytes), 5);
+        setTimeout(() => this.receive(bytes), echoMs);
         if (this.silent.includes(f.dst)) return;
         const data = f.cmd === MC.GET_POSITION ? [0, 0, 0] : [];
-        setTimeout(() => this.receive(encode(f.dst, f.src, f.cmd, data)), 5 + replyMs);
+        setTimeout(() => this.receive(encode(f.dst, f.src, f.cmd, data)), echoMs + replyMs);
       },
     });
   }
@@ -44,7 +44,9 @@ async function connect(options) {
   await bus.open(port);
   return { port, bus };
 }
+const sent = async (port, n) => { while (port.sent.length < n) await sleep(1); }; // until n frames went out
 const outcome = (p) => p.then(() => 'done', (e) => e.name);
+const soon = (p) => Promise.race([p, sleep(2000).then(() => { throw new Error('still waiting after 2 s'); })]);
 
 const out = document.getElementById('out');
 let pass = 0, fail = 0;
@@ -126,6 +128,78 @@ await t('closing the port ends a pending request and STOP', async () => {
   const stop = bus.stop([AZM]);
   await sleep(50); await bus.close();
   is(await stop, [false]); is(await read, 'Error');
+});
+await t('a STOP during the echo wait of raw() does not wait for its listening time', async () => {
+  const { port, bus } = await connect({ echoMs: 40 });
+  const raw = bus.raw(encode(0x20, AZM, MC.GET_POSITION), 400);
+  await sent(port, 1);
+  const t0 = performance.now();
+  is(await bus.stop([ALT]), [true]);
+  under(port.stopsTo(ALT)[0].t - t0, 200); // the echo takes 40
+  is((await raw).echoed, true);
+});
+await t('a STOP during a retry of a request does not wait for the retry pause', async () => {
+  const { port, bus } = await connect({ silent: [AZM] });
+  const read = bus.request(AZM, MC.GET_POSITION, [], { timeoutMs: 40 });
+  await sent(port, 2); // the first retry
+  const t0 = performance.now();
+  is(await bus.stop([ALT]), [true]);
+  under(port.stopsTo(ALT)[0].t - t0, 100); // the try in progress takes 45
+  is(await read, null);
+});
+
+// A silent axis gets its STOP again 145 ms after the last one: echo 5, reply wait 40, pause 100.
+const gapsKept = (port) => port.stopsTo(AZM).slice(1).every((s, i) => s.t - port.stopsTo(AZM)[i].t > 135);
+await t('a new STOP during a STOP retry round does not wait for the retry pause', async () => {
+  const { port, bus } = await connect({ silent: [AZM] });
+  bus.setOptions({ stopReplyMs: 40 });
+  const first = bus.stop([AZM]);
+  await sent(port, 2); // the first retry
+  const t0 = performance.now();
+  is(await bus.stop([ALT]), [true]);
+  under(port.stopsTo(ALT)[0].t - t0, 100); // the try in progress takes 45
+  is(await first, [false]);
+  is([port.stopsTo(AZM).length, gapsKept(port)], [5, true]);
+});
+await t('a new STOP during the retry pause does not cut the pause for the silent axis', async () => {
+  const { port, bus } = await connect({ silent: [AZM] });
+  bus.setOptions({ stopReplyMs: 40 });
+  const first = bus.stop([AZM]);
+  await sent(port, 1); await sleep(70); // the pause runs from 45 to 145
+  const t0 = performance.now();
+  is(await bus.stop([ALT]), [true]);
+  under(port.stopsTo(ALT)[0].t - t0, 50);
+  is(await first, [false]);
+  is([port.stopsTo(AZM).length, gapsKept(port)], [5, true]);
+});
+await t('a STOP is tried again after an unexpected error', async () => {
+  const { port, bus } = await connect({ silent: [ALT] });
+  const errors = [];
+  bus.addEventListener('log', (e) => { if (e.detail.kind === 'error') errors.push(e.detail.text); });
+  // Fails once, between the first STOP (not answered) and its retry (answered).
+  bus.pause = () => { delete bus.pause; port.silent = []; throw new Error('boom'); };
+  const before = [1, 2].map(() => bus.request(AZM, MC.GET_POSITION));
+  const stop = bus.stop([ALT]);
+  const after = bus.request(AZM, MC.GET_POSITION);
+  is(await soon(stop), [true]);
+  is(port.stopsTo(ALT).length, 2);
+  is((await soon(Promise.all([...before, after]))).every(Boolean), true);
+  is(errors, ['STOP failed, trying once more: boom']);
+});
+await t('a STOP that fails unexpectedly twice reports failure, and the queue keeps working', async () => {
+  const { port, bus } = await connect();
+  const errors = [];
+  bus.addEventListener('log', (e) => { if (e.detail.kind === 'error') errors.push(e.detail.text); });
+  port.busyUntil = performance.now() + 50; // the first read waits for the bus, and lets the STOP go first
+  let faults = 2;
+  bus.sendStops = async () => { if (!--faults) delete bus.sendStops; throw new Error('boom'); };
+  const before = [1, 2].map(() => bus.request(AZM, MC.GET_POSITION));
+  const stop = bus.stop([AZM, ALT]);
+  const after = bus.request(AZM, MC.GET_POSITION);
+  is(await soon(stop), [false, false]);
+  is((await soon(Promise.all([...before, after]))).every(Boolean), true);
+  is(errors, ['STOP failed, trying once more: boom', 'STOP failed: boom']);
+  is(await soon(bus.stop([AZM, ALT])), [true, true]);
 });
 
 out.innerHTML += `\n${pass} passed, ${fail} failed\n`;
