@@ -155,12 +155,14 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
      declination.
    - Warn that compasses are ±10–20° near metal and that the star step fixes it.
    - The app then sets both motor positions to 0 (SET_POSITION): AZM 0 = north, ALT 0 = level.
-3. **Star 1.** Suggest the three easiest bright objects that are up: Moon, bright planets, and
-   1st-magnitude stars 20–70° up, well apart. The app slews there with the countdown; the child
-   centres it with the joystick, first in the red-dot finder, then in the eyepiece at 21 mm.
+3. **First target.** Suggest the three easiest bright objects that are up, in this order: the Moon
+   (already picked: it can't be mistaken, and it is the child's first look), bright planets, and
+   1st-magnitude stars 20–70° up, well apart. The app slews there with the countdown, but can stop
+   well to one side; the child centres it with the joystick, first in the red-dot finder, then in
+   the eyepiece at 21 mm.
    Press **"It's in the middle!"**. This step shows as a **side card** so the map and joystick
    stay usable.
-4. **Star 2 (optional, recommended).** Choose an object > 60° away in azimuth. Same flow.
+4. **Second target (optional, recommended).** Choose an object > 60° away in azimuth. Same flow.
 5. **Done.** Show the estimated pointing error compared with the eyepiece field ("well inside
    your 1.3° view").
 
