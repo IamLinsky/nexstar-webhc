@@ -179,12 +179,13 @@ const state = {
   follow: 'scope',
   scope: { az: 0, alt: 0 },
   sel: OBJECTS.find((o) => o.id === 'm42'),
-  tracking: true,
+  tracking: null, // the object being followed, or null
   showLines: true,
   ep: { f: 21 },
   slewing: null,
 };
 state.scope = { az: state.sel.az, alt: state.sel.alt };
+state.tracking = state.sel; // the page opens already tracking it
 state.ep = { f: 21 }; // what is actually in the telescope; the user changes it from the 👁️ menu
 
 // ---------------------------------------------------------------- projection
