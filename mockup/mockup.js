@@ -1128,11 +1128,14 @@ function openAlign(i = 0) {
     <button class="big go" id="stNext" style="padding:10px 22px">${i === ALIGN_STEPS.length - 1 ? 'Start observing' : 'Next →'}</button></div>`, (el) => {
     el.querySelector('#stBack').onclick = () => openAlign(i - 1);
     el.querySelector('#stNext').onclick = () => (i === ALIGN_STEPS.length - 1 ? closeModal() : openAlign(i + 1));
-    el.querySelectorAll('.choice').forEach((ch) => ch.addEventListener('click', (e) => {
-      const b = e.target.closest('button'); if (!b) return;
-      ch.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
-    }));
+    choiceButtons(el);
   });
+}
+function choiceButtons(el) {
+  el.querySelectorAll('.choice').forEach((ch) => ch.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    ch.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+  }));
 }
 function openConnect() {
   openModal(`
@@ -1149,7 +1152,10 @@ function openConnect() {
     <p class="dim">First time only: the browser asks which device to use — pick <b>FT232R USB UART</b>. After that it reconnects automatically.</p>
     <div class="row gap"><button class="big go" style="padding:10px 16px" data-close>Connected ✓</button><button class="secondary">Choose a different adapter…</button></div>`);
 }
-function openWhere() { openAlign(0); }
+// Only the where-and-when step: it doesn't lead on into the wizard, and leaves one that is open as it is.
+function openWhere() {
+  openModal(`${ALIGN_STEPS[0].html()}<div class="step-nav"><span></span><button class="big go" style="padding:10px 22px" data-close>Done</button></div>`, choiceButtons);
+}
 document.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => ({ align: openAlign, connect: openConnect, where: openWhere })[b.dataset.open]());
 
 // ---------------------------------------------------------------- settings: edit → Save → Confirm / Cancel
