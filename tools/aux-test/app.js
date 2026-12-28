@@ -77,13 +77,16 @@ bus.addEventListener('raw', (e) => addLog('raw', `${e.detail.length}B chunk`, e.
 $('btnLogClear').onclick = () => { logEl.textContent = ''; logLines = 0; };
 $('btnLogCopy').onclick = () => navigator.clipboard.writeText(logEl.innerText);
 
+/** Log a failed command. Being overtaken by a STOP is normal, not an error. */
+const logFailure = (e) => addLog(e.name === 'CancelledError' ? 'info' : 'error', e.message);
+
 function guard(fn) {
   return async (...args) => {
     try {
       if (!bus.connected) throw new Error('not connected');
       return await fn(...args);
     } catch (e) {
-      addLog('error', e.message);
+      logFailure(e);
     }
   };
 }
@@ -252,25 +255,29 @@ async function move(axis, dir, r) {
   const cmd = sign(axis, dir) > 0 ? MC.MOVE_POS : MC.MOVE_NEG;
   return bus.request(AXIS[axis], cmd, [r]);
 }
-async function stopAxis(axis) {
-  const r = await bus.request(AXIS[axis], MC.MOVE_POS, [0], { retries: 4 });
-  if (!r) addLog('error', `STOP ${axis.toUpperCase()} not acknowledged!`);
+/** Stop axes ahead of anything else on the bus. */
+async function stopAxes(...axes) {
+  const acked = await bus.stop(axes.map((a) => AXIS[a]));
+  axes.forEach((a, i) => { if (!acked[i]) addLog('error', `STOP ${a.toUpperCase()} not acknowledged!`); });
 }
+let stopCount = 0;
 async function stopAll() {
+  stopCount++;
   held.clear();
   document.querySelectorAll('.dir.active').forEach((b) => b.classList.remove('active'));
+  endGoto('stopped', 'pill');
   if (!bus.connected) return;
-  await Promise.all([stopAxis('azm'), stopAxis('alt')]);
+  await stopAxes('azm', 'alt');
 }
 function startHold(axis, dir, src) {
   if (!bus.connected || held.has(axis)) return;
   held.set(axis, src);
-  move(axis, dir, rate()).catch((e) => addLog('error', e.message));
+  move(axis, dir, rate()).catch(logFailure);
 }
 function endHold(axis, src) {
   if (held.get(axis) !== src) return;
   held.delete(axis);
-  stopAxis(axis).catch((e) => addLog('error', e.message));
+  stopAxes(axis).catch(logFailure);
 }
 document.querySelectorAll('.dir').forEach((btn) => {
   const axis = btn.dataset.axis;
@@ -286,12 +293,18 @@ document.querySelectorAll('.dir').forEach((btn) => {
   btn.addEventListener('lostpointercapture', end);
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
 });
-$('btnStop').onclick = () => stopAll().catch((e) => addLog('error', e.message));
+$('btnStop').onclick = () => stopAll().catch(logFailure);
 
 const KEYS = { ArrowUp: ['alt', 1], ArrowDown: ['alt', -1], ArrowLeft: ['azm', -1], ArrowRight: ['azm', 1] };
+// Space types a space only in a text box. On a slider, menu, tick box or number it means STOP.
+const isTextBox = (el) => el.matches('textarea, input:not([type]), input[type="text"], input[type="search"]');
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' || (e.key === ' ' && !isTextBox(e.target))) {
+    e.preventDefault();
+    if (!e.repeat) stopAll().catch(logFailure);
+    return;
+  }
   if (e.target.matches('input, select, textarea')) return;
-  if (e.key === ' ' || e.key === 'Escape') { e.preventDefault(); stopAll(); return; }
   const k = KEYS[e.key];
   if (k && !e.repeat) { e.preventDefault(); startHold(k[0], k[1], e.key); }
 });
@@ -300,40 +313,55 @@ document.addEventListener('keyup', (e) => {
   if (k) endHold(k[0], e.key);
 });
 // Safety: stop if the page loses focus or is hidden while something is held.
-window.addEventListener('blur', () => held.size && stopAll());
-document.addEventListener('visibilitychange', () => document.hidden && stopAll());
+window.addEventListener('blur', () => held.size && stopAll().catch(logFailure));
+document.addEventListener('visibilitychange', () => document.hidden && stopAll().catch(logFailure));
 
 // ---------------------------------------------------------------- goto
 let gotoRun = 0;
+let gotoActive = false;
+function showGoto(text, cls) { $('gotoState').textContent = text; $('gotoState').className = cls; }
+/** Finish the running go-to, if there is one, and show how it ended. */
+function endGoto(text, cls) {
+  if (!gotoActive) return;
+  gotoActive = false;
+  gotoRun++;
+  showGoto(text, cls);
+}
+/** The angle typed in a box. A blank box would otherwise count as 0° and move the mount there. */
+function angleFrom(id) {
+  const deg = $(id).valueAsNumber;
+  if (!Number.isFinite(deg)) throw new Error('type an angle first');
+  return deg;
+}
 async function gotoAxis(axis, pos, fast) {
   const run = ++gotoRun;
-  const st = $('gotoState');
+  gotoActive = true;
   const r = await bus.request(AXIS[axis], fast ? MC.GOTO_FAST : MC.GOTO_SLOW, posToBytes(pos));
-  if (!r) { st.textContent = 'no ack'; st.className = 'pill bad'; return; }
-  st.textContent = 'slewing…'; st.className = 'pill warn';
+  if (run !== gotoRun) return; // stopped, or replaced by a newer go-to
+  if (!r) return endGoto('no ack', 'pill bad');
+  showGoto('slewing…', 'pill warn');
   const tStart = performance.now();
   while (run === gotoRun && bus.connected) {
     await new Promise((res) => setTimeout(res, 500));
     const d = await bus.request(AXIS[axis], MC.SLEW_DONE, [], { retries: 1 });
     showPos(axis, await readPos(axis));
-    if (d && d.data[0] === 0xff) {
-      st.textContent = `done in ${((performance.now() - tStart) / 1000).toFixed(1)} s`;
-      st.className = 'pill ok';
-      return;
-    }
-    if (performance.now() - tStart > 180000) { st.textContent = 'timeout'; st.className = 'pill bad'; return; }
+    if (run !== gotoRun) return;
+    if (d && d.data[0] === 0xff) return endGoto(`done in ${((performance.now() - tStart) / 1000).toFixed(1)} s`, 'pill ok');
+    if (performance.now() - tStart > 180000) return endGoto('timeout', 'pill bad');
   }
 }
-$('btnGotoAbsFast').onclick = guard(() => gotoAxis($('gotoAxis').value, degToPos(Number($('gotoDeg').value)), true));
-$('btnGotoAbsSlow').onclick = guard(() => gotoAxis($('gotoAxis').value, degToPos(Number($('gotoDeg').value)), false));
+$('btnGotoAbsFast').onclick = guard(() => gotoAxis($('gotoAxis').value, degToPos(angleFrom('gotoDeg')), true));
+$('btnGotoAbsSlow').onclick = guard(() => gotoAxis($('gotoAxis').value, degToPos(angleFrom('gotoDeg')), false));
 $('btnGotoRel').onclick = guard(async () => {
   const axis = $('gotoAxis').value;
+  const by = angleFrom('gotoRel');
+  const stopsBefore = stopCount;
   const cur = await readPos(axis);
+  if (stopCount !== stopsBefore) return; // STOP was pressed while we read the position
   if (cur == null) throw new Error('could not read current position');
-  const delta = Math.round((Number($('gotoRel').value) / 360) * POS_FULL);
+  const delta = Math.round((by / 360) * POS_FULL);
   await gotoAxis(axis, (cur + delta + POS_FULL) % POS_FULL, true);
 });
-$('btnStop').addEventListener('click', () => { gotoRun++; $('gotoState').textContent = 'stopped'; $('gotoState').className = 'pill'; });
 
 // ---------------------------------------------------------------- raw
 $('btnRawSend').onclick = guard(async () => {
