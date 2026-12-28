@@ -405,10 +405,12 @@ function draw() {
 // ---------------------------------------------------------------- map interaction
 const pointers = new Map();
 let pinchStart = null, dragMoved = false;
+let multiTouch = false; // two fingers were down during this gesture, so it can't end as a tap
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   dragMoved = false;
+  multiTouch = pointers.size > 1;
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     pinchStart = { d: Math.hypot(a.x - b.x, a.y - b.y), fov: state.fov };
@@ -434,7 +436,7 @@ canvas.addEventListener('pointermove', (e) => {
   draw();
 });
 const endPtr = (e) => {
-  const wasTap = pointers.size === 1 && !dragMoved;
+  const wasTap = pointers.size === 1 && !dragMoved && !multiTouch;
   pointers.delete(e.pointerId); if (pointers.size < 2) pinchStart = null;
   if (wasTap && e.type === 'pointerup') pick(e.offsetX, e.offsetY);
 };
