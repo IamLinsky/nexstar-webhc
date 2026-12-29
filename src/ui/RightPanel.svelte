@@ -18,7 +18,7 @@
     void tick;
     if (!sel || !selPos) return { ok: false, why: '' };
     if (!mount.connected) return { ok: false, why: 'Connect the telescope (or Practice) first.' };
-    if (!mount.model.stars.length) return { ok: false, why: 'Align the telescope first (🎯 Align).' };
+    if (!mount.model.stars.length) return { ok: false, why: 'Align the telescope first (Align, in the toolbar).' };
     if (mount.slewing) return { ok: false, why: `Going to ${mount.slewing}…` };
     return checkGoto({ frame: new SkyFrame(new Date(), app.site), model: mount.model, enc: mount.enc, target: selPos, altLimit: app.settings.altLimit, practice: mount.status === 'sim' });
   });
@@ -27,11 +27,21 @@
     const o = sel;
     if (!o || !gotoCheck.ok) return;
     app.withCountdown(`Going to ${o.name}`, async () => {
-      if (await mount.goto(app.targetFor(o))) app.say(`Arrived at ${o.name}! Look in the eyepiece 👀`);
+      if (await mount.goto(app.targetFor(o))) app.say(`Arrived at ${o.name}.`);
     });
   }
 
   let rateResult = $state('');
+  async function testRate() {
+    rateResult = 'Testing… (AZM turns about 4°)';
+    rateResult = await mount.testRateCommand();
+  }
+  const speedWord = (v: number) => (v <= 3 ? 'slow' : v <= 6 ? 'medium' : 'fast');
+  const SPEED_HINT: Record<string, string> = { slow: 'For centring in the eyepiece.', medium: 'For the red-dot finder.', fast: 'For big moves across the sky.' };
+  function setSpeed(v: number) {
+    app.settings.topSpeed = v;
+    app.save();
+  }
   const sky = $derived(mount.scopeSky);
 </script>
 
@@ -58,9 +68,10 @@
         {/if}
         {#if sel.mag < 30}<div class="stat"><div class="k">Brightness</div><div class="v">mag {sel.mag.toFixed(1)}</div></div>{/if}
       </div>
+      {#if selPos}<div class="exact">Altitude {selPos.alt.toFixed(1)}° · Azimuth {selPos.az.toFixed(1)}°{sel.mag < 30 ? ` · Magnitude ${sel.mag.toFixed(1)}` : ''}{sel.cat ? ` · ${sel.cat}` : ''}</div>{/if}
       {#if gotoCheck.why}<div class="visibility" class:bad={!gotoCheck.ok}>{gotoCheck.why}</div>{/if}
       <div class="actions">
-        <button class="big go" disabled={!gotoCheck.ok} onclick={goto}>Go to it! 🚀</button>
+        <button class="big go" disabled={!gotoCheck.ok} onclick={goto}>Go to it</button>
       </div>
     {:else}
       <p class="dim">Pick something from the list or tap it on the map.</p>
@@ -68,18 +79,26 @@
   </section>
 
   <section class="panel" class:on={app.panel === 'drive'}>
+    <h2>Drive the telescope</h2>
     <Joystick />
-    <div class="field">
-      <span>Top speed: <b>{app.settings.topSpeed}</b> {app.settings.topSpeed <= 3 ? '🐢 for centring' : app.settings.topSpeed >= 8 ? '🐇 big moves' : ''}</span>
-      <input type="range" min="1" max="9" step="1" bind:value={app.settings.topSpeed} onchange={() => app.save()} />
+    <div class="speed">
+      <div class="speedwords">
+        {#each [['slow', 2], ['medium', 5], ['fast', 9]] as [w, v] (w)}
+          <button class:on={speedWord(app.settings.topSpeed) === w} onclick={() => setSpeed(v as number)}>{String(w)[0].toUpperCase() + String(w).slice(1)}</button>
+        {/each}
+      </div>
+      <input class="bigslider" type="range" min="1" max="9" step="1" bind:value={app.settings.topSpeed} onchange={() => app.save()} aria-label="Top speed" />
+      <div class="dim small">Speed {app.settings.topSpeed} of 9. {SPEED_HINT[speedWord(app.settings.topSpeed)]}</div>
     </div>
-    <div class="actions">
-      <button class="secondary" disabled={!mount.connected} onclick={() => { mount.trackHere(); app.say('Tracking this spot 📌'); }}>📌 Track this spot</button>
+    <div class="fixbox">
+      <div><b>Found something with the stick?</b></div>
+      <div class="dim small">Keep it in the middle of the view while the sky turns.</div>
+      <button class="secondary" disabled={!mount.connected} onclick={() => { mount.trackHere(); app.say('Tracking this spot.'); }}>Track this spot</button>
     </div>
     <div class="readout">
       {#if sky}<div>Pointing <b>{Math.round(sky.alt)}° up · {compass(sky.az)}</b></div>{/if}
       {#if mount.enc}<div class="dim small mono">Motors: Az {mount.enc.az.toFixed(3)}° · Alt {mount.enc.alt.toFixed(3)}°</div>{/if}
-      <div class="dim small">Arrow keys drive too. Space or Esc = STOP.</div>
+      <div class="dim small">Arrow keys drive too (hold; two for a diagonal). Space or Esc = STOP.</div>
     </div>
   </section>
 
@@ -116,10 +135,10 @@
       <label class="row"><input type="checkbox" bind:checked={app.settings.showNames} onchange={() => app.save()} /> Names</label>
     </fieldset>
     <fieldset>
-      <legend>Grown-up: tracking</legend>
-      <label class="row"><input type="radio" name="tm" value="goto" bind:group={app.settings.trackMode} onchange={() => app.save()} /> Small slow go-tos every 2 s (safe default)</label>
-      <label class="row"><input type="radio" name="tm" value="rate" bind:group={app.settings.trackMode} onchange={() => app.save()} /> Variable rate (experimental)</label>
-      <button class="secondary sm" disabled={mount.status !== 'aux' || !!mount.slewing} onclick={async () => (rateResult = 'Testing… (AZM turns 4°)' ) && (rateResult = await mount.testRateCommand())}>Test the rate command</button>
+      <legend>Moving: go-to path and tracking</legend>
+      <label class="row"><input type="radio" name="tm" value="goto" bind:group={app.settings.trackMode} onchange={() => app.save()} /> Fixed-speed go-tos (safe default): the path bends at 45°; tracking by small slow go-tos every 2 s</label>
+      <label class="row"><input type="radio" name="tm" value="rate" bind:group={app.settings.trackMode} onchange={() => app.save()} /> Variable rate (experimental): straight-line go-tos and smooth tracking</label>
+      <button class="secondary sm" disabled={mount.status !== 'aux' || !!mount.slewing} onclick={testRate}>Test the rate command</button>
       {#if rateResult}<p class="small">{rateResult}</p>{/if}
       <p class="dim small">Eyepiece: {app.settings.eyepiece} mm, {epNumbers(app.settings.eyepiece).mag.toFixed(0)}×, {epNumbers(app.settings.eyepiece).tfov.toFixed(2)}° view.</p>
     </fieldset>

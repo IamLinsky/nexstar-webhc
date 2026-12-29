@@ -23,6 +23,8 @@ export class MountController {
   answering = $state(true); // false when position polls keep failing
   slewing = $state<string | null>(null); // name of the go-to target
   slewPhase = $state<'fast' | 'slow' | null>(null);
+  /** For the progress card: when the go-to started and roughly how long it takes. */
+  slewInfo = $state.raw<{ name: string; t0: number; secs: number } | null>(null);
   tracking = $state.raw<Target | null>(null);
   trackPaused = $state.raw<Target | null>(null); // last target, for "resume"
   model = $state.raw<Model>(HOME_MODEL);
@@ -139,6 +141,7 @@ export class MountController {
     this.op++;
     this.slewing = null;
     this.slewPhase = null;
+    this.slewInfo = null;
     if (this.tracking) this.trackPaused = this.tracking;
     this.tracking = null;
     this.joy = { az: 0, alt: 0 };
@@ -165,8 +168,15 @@ export class MountController {
     this.tracking = null;
     this.trackPaused = null;
     this.slewing = t.name;
+    const start = this.enc ? encToSky(this.model, this.enc) : null;
+    const far = start ? sep(start, t.at(this.frame())) : 90;
+    this.slewInfo = { name: t.name, t0: Date.now(), secs: far / GOTO_FAST_DPS + 4 };
     try {
-      for (const fast of [true, false]) {
+      // Straight line (variable rates) when that mode is on; else GOTO_FAST, which runs both axes at
+      // the same speed (a 45° dog-leg). Either way a slow go-to lands it exactly.
+      if (this.trackMode === 'rate') await this.rateSlew(t, my);
+      if (my !== this.op) return false;
+      for (const fast of this.trackMode === 'rate' ? [false] : [true, false]) {
         this.slewPhase = fast ? 'fast' : 'slow';
         const from = this.enc;
         // aim where the target will be when we get there
@@ -182,6 +192,7 @@ export class MountController {
       }
       this.slewing = null;
       this.slewPhase = null;
+      this.slewInfo = null;
       this.startTracking(t, my);
       return true;
     } catch (e) {
@@ -190,6 +201,36 @@ export class MountController {
         if (!(e instanceof Cancelled)) this.onEvent(`Go-to stopped: ${(e as Error).message}`, 'error');
       }
       return false;
+    }
+  }
+
+  /**
+   * Straight-line slew with the variable-rate commands: the axis with further to go runs at up to
+   * GOTO_FAST_DPS, the other proportionally slower, so both arrive together. Slows down near the end
+   * and hands over to a slow go-to within ~0.3°. Experimental until 0x06/0x07 are confirmed.
+   */
+  private async rateSlew(t: Target, my: number) {
+    const d = this.driver!;
+    this.slewPhase = 'fast';
+    const t0 = performance.now();
+    while (my === this.op) {
+      const p = await d.getPosition();
+      if (my !== this.op) return;
+      if (!p) throw new Error('no position from the motors');
+      this.enc = p;
+      const e = this.clampEnc(skyToEnc(this.model, t.at(this.frame())));
+      const daz = dAz(p.az, e.az), dalt = e.alt - p.alt;
+      const dist = Math.max(Math.abs(daz), Math.abs(dalt));
+      if (dist < 0.3) break;
+      const speed = Math.min(GOTO_FAST_DPS, Math.max(0.2, dist * 0.8)); // °/s, easing off near the end
+      await d.setRate('az', (daz / dist) * speed * 3600);
+      await d.setRate('alt', (dalt / dist) * speed * 3600);
+      if (performance.now() - t0 > 240_000) throw new Error('it took too long to arrive');
+      await sleep(250);
+    }
+    if (my === this.op) {
+      await d.setRate('az', 0);
+      await d.setRate('alt', 0);
     }
   }
 

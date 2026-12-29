@@ -17,9 +17,9 @@
     try {
       port ??= await (navigator as any).serial.requestPort({ filters: FTDI_FILTER });
       await mount.connectAux(port);
-      app.say(`Motors answered ✓ (AZM v${mount.versions.az}, ALT v${mount.versions.alt})`);
+      app.say(`Both motors answered (AZM v${mount.versions.az}, ALT v${mount.versions.alt}).`);
       app.dialog = null;
-      if (!mount.model.stars.length) app.align = { step: 'home', stars: [], target: null };
+      if (!mount.model.stars.length) app.align = { step: 'home', stars: [], target: null, skipped: [] };
     } catch (e) {
       const m = (e as Error).message || String(e);
       err = /No port selected|cancel/i.test(m) ? '' : m;
@@ -29,7 +29,7 @@
   }
   async function practice() {
     await mount.connectSim();
-    app.say('Practice mode: a pretend telescope. Nothing real moves.');
+    app.say('Practice mode: a simulated telescope. Nothing real moves.');
     app.dialog = null;
   }
 </script>
@@ -60,7 +60,7 @@
       {#if err}<p class="err">{err}</p>{/if}
       <hr />
       <p class="dim">No telescope? Try it with a pretend one.</p>
-      <button class="secondary" onclick={practice}>🎮 Practice mode</button>
+      <button class="secondary" onclick={practice}>Practice mode</button>
     {/if}
   </div>
 </div>

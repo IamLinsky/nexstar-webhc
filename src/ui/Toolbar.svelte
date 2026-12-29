@@ -21,7 +21,7 @@
     if (mount.status === 'aux') return mount.answering ? { cls: 'ok', text: 'Telescope' } : { cls: 'bad', text: 'Not answering' };
     return { cls: 'off', text: 'Connect' };
   });
-  const alignText = $derived(mount.model.stars.length ? `Aligned · ${mount.model.stars.length} ★` : 'Align');
+  const alignText = $derived(mount.model.stars.length ? `Aligned: ${mount.model.stars.length} target${mount.model.stars.length > 1 ? 's' : ''}` : 'Align');
   const timeText = $derived(app.now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
   const trackText = $derived.by(() => {
     if (mount.slewing) return { verb: 'Going to', name: mount.slewing, cls: 'track' };
@@ -49,7 +49,7 @@
     <button class="chip {conn.cls}" onclick={() => (app.dialog = 'connect')} title="Telescope connection">
       <span class="dot" class:pulse={mount.status === 'connecting'}></span>{conn.text}
     </button>
-    <button class="chip" class:warn={!mount.model.stars.length} onclick={() => (app.align = { step: 'home', stars: [], target: null })} title="Alignment">
+    <button class="chip" class:warn={!mount.model.stars.length} onclick={() => (app.align = { step: 'home', stars: [], target: null, skipped: [] })} title="Alignment">
       🎯 {alignText}
     </button>
     <div class="seg" role="group" aria-label="Sky map follows">

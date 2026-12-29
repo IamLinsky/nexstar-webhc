@@ -1,15 +1,21 @@
 // App-wide state shared by the components (Svelte 5 runes).
 import { loadSkyData, type SkyData } from '../catalog/data';
-import { buildObjects, position, setTelescope, type SkyObject } from '../catalog/objects';
+import { EYEPIECES, buildObjects, position, setTelescope, type SkyObject } from '../catalog/objects';
 import type { Sample } from '../astro/pointing';
 import type { Site } from '../astro/sky';
 import { mount, type Target } from '../mount/controller.svelte';
 import { loadAlignment, loadSettings, saveAlignment, saveSettings, type Settings } from './settings';
 
+/** Start with the widest eyepiece in the list, whatever it is (no hard-coded 21 mm). */
+function withEyepiece(s: Settings): Settings {
+  if (!EYEPIECES.includes(s.eyepiece)) s.eyepiece = Math.max(...EYEPIECES);
+  return s;
+}
+
 export const DEFAULT_SITE: Site = { lat: 40.0, lon: -75.2, label: 'Philadelphia (default)' };
 
 class Store {
-  settings = $state<Settings>(loadSettings());
+  settings = $state<Settings>(withEyepiece(loadSettings()));
   now = $state(new Date());
   // raw: large, replaced as a whole, never mutated (no need for deep proxies)
   data = $state.raw<SkyData | null>(null);
@@ -22,7 +28,11 @@ class Store {
   dialog = $state<null | 'connect' | 'location'>(null);
   toast = $state<{ text: string; kind: string; id: number } | null>(null);
   countdown = $state<{ n: number; label: string; go: () => void } | null>(null);
-  align = $state<{ step: 'home' | 'star' | 'done'; stars: Sample[]; target: { o: SkyObject } | null } | null>(null);
+  align = $state<{ step: 'home' | 'star' | 'done'; stars: Sample[]; target: { o: SkyObject } | null; skipped?: string[] } | null>(null);
+  /** Set by the app shell: fly the sky map to an object (and switch to Free). */
+  showOnMap: (o: SkyObject) => void = () => {};
+  /** The usable alignment targets, for the diamonds on the map (written by the alignment card). */
+  alignTargets = $state.raw<SkyObject[]>([]);
   /** Map centre, written by the sky view (for "Point telescope here" in Free mode). */
   mapCentre = $state({ az: 180, alt: 45 });
 

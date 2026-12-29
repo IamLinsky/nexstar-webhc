@@ -23,6 +23,7 @@ export type DrawState = {
   showNames: boolean;
   altLimit: number;
   alignTarget: SkyObject | null;
+  alignTargets: SkyObject[];
 };
 
 const C = {
@@ -249,8 +250,20 @@ export class SkyRenderer {
     }
     ctx.font = '12px system-ui, sans-serif';
 
-    // selected object + alignment target markers
-    for (const [o, col] of [[s.selected, C.accent], [s.alignTarget, '#7fe0c0']] as const) {
+    // alignment targets: a bold cyan diamond with a dark edge (no other symbol is a diamond or this
+    // colour); the chosen one bigger, with a light tint
+    for (const o of s.alignTargets) {
+      const p = this.project(position(o, fr));
+      if (!p) continue;
+      const on = o.id === s.alignTarget?.id, d = on ? 26 : 19;
+      const path = () => { ctx.beginPath(); ctx.moveTo(p[0], p[1] - d); ctx.lineTo(p[0] + d, p[1]); ctx.lineTo(p[0], p[1] + d); ctx.lineTo(p[0] - d, p[1]); ctx.closePath(); };
+      if (on) { path(); ctx.fillStyle = 'rgba(40,230,255,0.16)'; ctx.fill(); }
+      path(); ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = on ? 7 : 5.5; ctx.stroke();
+      path(); ctx.strokeStyle = on ? '#3fe9ff' : 'rgba(63,233,255,0.85)'; ctx.lineWidth = on ? 4 : 2.5; ctx.stroke();
+    }
+    ctx.lineWidth = 1;
+    // selected object marker
+    for (const [o, col] of [[s.selected, C.accent]] as const) {
       if (!o) continue;
       const p = this.project(position(o, fr));
       if (!p) continue;

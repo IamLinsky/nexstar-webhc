@@ -174,7 +174,10 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
   version for a night test: connect (Web Serial, FTDI picker, practice mode), sky map with real
   data, 2-star alignment wizard, go-to with countdown and safety checks, tracking, joystick and
   arrow keys with a watchdog, telescope presets (NexStar 102GT, Draco 62, Draco 62 + reducer).
-  Tested against SimMount only. Not yet: game controller, PWA/offline, Save/Confirm settings,
+  Tested against SimMount only. The reviewed mockup design is ported (2026-12-29): set-up steps,
+  alignment targets as tiles with cyan diamonds and fly-to, second target ≥ 40° away, Joystick |
+  Arrow buttons switch, big 1–9 speed slider, exact numbers in Info, progress card, straight-line
+  go-tos in variable-rate mode. Not yet: game controller, PWA/offline, Save/Confirm settings,
   phone layout, light-pollution ranking, GitHub Pages workflow.
   - Stack: Vite + TypeScript + Svelte 5 (+ `vite-plugin-pwa` later), deployed to GitHub Pages
     by GitHub Actions (workflow not written yet).

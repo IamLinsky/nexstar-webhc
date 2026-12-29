@@ -3,20 +3,27 @@
   import { mount } from '../mount/controller.svelte';
   import { checkGoto } from '../app/safety';
   import { SkyFrame } from '../astro/sky';
-  import { compass, sep } from '../astro/vec';
+  import { compass } from '../astro/vec';
   import { azOffset, fromSamples } from '../astro/pointing';
-  import { alignCandidates, epNumbers, position, type SkyObject } from '../catalog/objects';
+  import { EYEPIECES, H_FL, alignCandidates, epNumbers, position, type SkyObject } from '../catalog/objects';
   import { saveAlignment } from '../app/settings';
 
   const a = $derived(app.align!);
   const tick = $derived(Math.floor(app.now.getTime() / 5000));
-  const cands = $derived.by(() => {
+  // every target that is up; for the second one, the too-close ones stay in the list, dimmed
+  const choices = $derived.by(() => {
     void tick;
     const f = new SkyFrame(new Date(), app.site);
-    return alignCandidates(app.objects, f, a.stars.map((s) => s.sky)).slice(0, 5);
+    const first = a.stars[0] ?? null;
+    return alignCandidates(app.objects, f, { first: first?.sky ?? null, firstName: first?.name, skipped: a.skipped ?? [], altLimit: app.settings.altLimit });
   });
-  let arrived = $state(false);
+  $effect(() => {
+    app.alignTargets = a.step === 'star' ? choices.filter((c) => c.ok).map((c) => c.o) : [];
+    return () => (app.alignTargets = []);
+  });
   let working = $state(false);
+  const widest = Math.max(...EYEPIECES);
+  const widestText = widest === H_FL ? `the ${widest} mm` : `the zoom, set to ${widest} mm`;
 
   const saved = loadAlignment();
   const canKeep = $derived(
@@ -24,9 +31,16 @@
       Math.abs(saved.enc.az - mount.enc.az) < 1 && Math.abs(saved.enc.alt - mount.enc.alt) < 1 && !(saved.enc.az === 0 && saved.enc.alt === 0),
   );
 
-  function close() {
-    app.align = null;
-  }
+  // the first usable target is chosen until the user picks another
+  $effect(() => {
+    if (a.step !== 'star' || mount.slewing) return;
+    const ok = choices.filter((c) => c.ok).map((c) => c.o);
+    if (!a.target || !ok.some((o) => o.id === a.target!.o.id)) {
+      if (ok[0]?.id !== a.target?.o.id) app.align = { ...a, target: ok[0] ? { o: ok[0] } : null };
+    }
+  });
+
+  const close = () => (app.align = null);
 
   async function setHome() {
     working = true;
@@ -34,8 +48,7 @@
     working = false;
     if (!ok) return app.say("The motors didn't accept the home position. Try again.", 'error');
     saveAlignment(null);
-    app.align = { step: 'star', stars: [], target: null };
-    arrived = false;
+    app.align = { step: 'star', stars: [], target: null, skipped: [] };
   }
 
   function keepLast() {
@@ -47,7 +60,13 @@
 
   function choose(o: SkyObject) {
     app.align = { ...a, target: { o } };
-    arrived = false;
+    app.showOnMap(o);
+  }
+
+  function hidden() {
+    const o = a.target?.o;
+    if (!o) return;
+    app.align = { ...a, target: null, skipped: [...(a.skipped ?? []), o.id] };
   }
 
   function goThere() {
@@ -58,9 +77,8 @@
     if (!chk.ok) return app.say(chk.why, 'warn');
     app.withCountdown(`Going to ${o.name}`, async () => {
       if (await mount.goto(app.targetFor(o))) {
-        arrived = true;
         app.panel = 'drive';
-        app.say(`${o.name} should be close. Centre it with the joystick.`);
+        app.say(`Arrived near ${o.name}. Centre it with the finder and the joystick.`);
       }
     });
   }
@@ -73,22 +91,21 @@
     working = false;
     if (!m) return app.say("Couldn't read the motor position. Try again.", 'error');
     app.saveAlignmentNow();
-    app.align = { step: m.stars.length >= 2 ? 'done' : 'star', stars: m.stars, target: null };
-    arrived = false;
-    app.say(m.stars.length >= 2 ? 'Aligned with 2 stars ✓' : `${o.name} recorded ✓. Add a second star for better aim.`);
+    app.align = { step: m.stars.length >= 2 ? 'done' : 'star', stars: m.stars, target: null, skipped: [] };
+    app.say(`${o.name} recorded.`);
   }
 
   const tf = $derived(epNumbers(app.settings.eyepiece).tfov);
-  // after 2 stars: how well does the model fit? (difference between the measured and true star separation)
   const sepErr = $derived(mount.model.quality?.sepError ?? 0);
+  const howToSpot = (o: SkyObject) => (o.type === 'moon' ? '' : o.type === 'planet' ? 'It looks like a bright star that doesn’t twinkle.' : 'It is one of the brightest stars.');
 </script>
 
 <div id="aligncard" class="aligncard glass-solid">
   <button class="close" style="position:absolute; right:10px; top:8px" onclick={close}>✕</button>
   <div class="steps">
     <div class="st" class:done={a.step !== 'home'} class:cur={a.step === 'home'}><div class="b"></div>Set up</div>
-    <div class="st" class:done={a.stars.length >= 1} class:cur={a.step === 'star' && a.stars.length === 0}><div class="b"></div>Star 1</div>
-    <div class="st" class:done={a.stars.length >= 2} class:cur={a.step === 'star' && a.stars.length === 1}><div class="b"></div>Star 2</div>
+    <div class="st" class:done={a.stars.length >= 1} class:cur={a.step === 'star' && a.stars.length === 0}><div class="b"></div>First target</div>
+    <div class="st" class:done={a.stars.length >= 2} class:cur={a.step === 'star' && a.stars.length === 1}><div class="b"></div>Second target</div>
   </div>
 
   {#if !mount.connected}
@@ -96,59 +113,64 @@
     <p>Connect the telescope (or Practice mode) to align it.</p>
     <button class="big go" onclick={() => (app.dialog = 'connect')}>Connect…</button>
   {:else if a.step === 'home'}
-    <h2>Set up the telescope</h2>
-    {#if !app.settings.site}<p class="err">Set your location first (📍 in the toolbar). <button class="secondary sm" onclick={() => (app.dialog = 'location')}>Set location</button></p>{/if}
-    <ol>
-      <li>Stand the tripod on firm ground and make it <b>level</b>.</li>
-      <li>Turn the tube so it points <b>north</b> (towards Polaris if you can see it).</li>
-      <li>Make the tube <b>level</b> (flat, not tilted up or down).</li>
-      <li>Lens cap off, telescope switched on.</li>
+    <h2>Get the telescope ready</h2>
+    {#if !app.settings.site}<p class="err">Set your location first. <button class="secondary sm" onclick={() => (app.dialog = 'location')}>Set location</button></p>{/if}
+    <ol class="big-steps">
+      <li><span>📐</span><div><b>Level the tripod.</b> Use the bubble level if it has one.</div></li>
+      <li><span>🧭</span><div><b>Point the tube north</b> and make it <b>level</b>. This is where the app starts counting from. It doesn't need to be exact.</div></li>
+      <li><span>👁️</span><div><b>Put in the widest eyepiece:</b> {widestText}. It shows the most sky, so the targets are easier to find.</div></li>
+      <li><span>🔴</span><div><b>Lens caps off</b> and the <b>red-dot finder</b> switched on.</div></li>
     </ol>
+    <p class="dim small">Polaris, the North Star, marks north.</p>
     <div class="actions">
-      <button class="big go" disabled={working || !app.settings.site} onclick={setHome}>It points north and level ✓</button>
+      <button class="big go" disabled={working || !app.settings.site} onclick={setHome}>Ready</button>
       {#if canKeep}<button class="secondary" onclick={keepLast}>Keep the alignment from last time</button>{/if}
     </div>
-    <p class="dim small">This tells the motors "here is zero". The star steps fix any error.</p>
   {:else if a.step === 'star'}
-    <h2>{a.stars.length === 0 ? 'First star' : 'Second star'}</h2>
-    {#if !a.target}
-      <p>Pick a bright one you can see{a.stars.length ? ', far from the first' : ''}:</p>
-      {#each cands as c (c.o.id)}
-        <button class="cand" onclick={() => choose(c.o)}><span>{c.o.icon} {c.o.name}</span><span class="dim">{Math.round(c.p.alt)}° up · {compass(c.p.az)}</span></button>
+    {@const t = a.target?.o}
+    <h2>{a.stars.length === 0 ? 'First target' : 'Second target'}{t ? `: ${t.name}` : ''}</h2>
+    {#if a.stars.length === 1}<p class="dim small">Recommended: it corrects tripod tilt. You can skip it.</p>{/if}
+    {#if t}<p><b>{t.name}</b> is in the {compass(position(t, new SkyFrame(new Date(), app.site)).az)}. {howToSpot(t)}</p>{/if}
+    <div class="tiles">
+      {#each choices as c (c.o.id)}
+        <button class="tile" class:sel={t?.id === c.o.id} class:off={!c.ok} disabled={!c.ok || !!mount.slewing} onclick={() => choose(c.o)}>
+          <span class="ti">{c.o.icon}</span>
+          <span><span class="tn">{c.o.name}</span><br /><span class="ta">{Math.round(c.p.alt)}° up · {compass(c.p.az)} · mag {c.o.mag.toFixed(1)}</span>
+            {#if c.why}<br /><span class="tw">{c.why}</span>{/if}</span>
+        </button>
       {:else}
-        <p class="dim">No good bright targets are up right now{app.data ? '' : ' (still loading the star list)'}.</p>
+        <p class="dim">No bright targets are high enough right now{app.data ? '' : ' (still loading the star list)'}.</p>
       {/each}
-      {#if a.stars.length === 1}
-        <div class="actions"><button class="secondary" onclick={close}>Skip: one star is enough for now</button></div>
+    </div>
+    {#if t}
+      {#if mount.slewing}
+        <p><b>Moving to {t.name}…</b> STOP stops it at once.</p>
+      {:else}
+        <p class="dim small">{a.stars.length === 0 ? 'The first go-to is rough and may stop to one side. Use the red-dot finder, then the eyepiece, and the joystick at a slow speed to centre it.' : 'It should land close now. Centre it at a slow speed.'}</p>
       {/if}
-    {:else}
-      <p><b>{a.target.o.icon} {a.target.o.name}</b></p>
-      <ol>
-        <li><button class="secondary sm" disabled={!!mount.slewing} onclick={goThere}>{mount.slewing ? 'Going…' : 'Go there 🚀'}</button>
-          <span class="dim small">(or drive there yourself)</span></li>
-        <li>Look through the red-dot finder and use the <b>joystick</b> to put {a.target.o.name} on the dot.</li>
-        <li>Look in the eyepiece ({app.settings.eyepiece} mm). Use a slow speed (2–3) to put it in the <b>middle</b>.</li>
-      </ol>
       <div class="actions">
-        <button class="big go" disabled={working || !!mount.slewing} onclick={centred}>It's in the middle! ✓</button>
-        <button class="secondary" onclick={() => { app.align = { ...a, target: null }; arrived = false; }}>Pick a different one</button>
+        <button class="big go" disabled={!!mount.slewing} onclick={goThere}>Go there</button>
+        <button class="big go" disabled={working || !!mount.slewing} onclick={centred}>It's centred</button>
+        <div class="row gap">
+          <button class="secondary" disabled={!!mount.slewing} onclick={hidden}>Can't see it (hidden)</button>
+          {#if a.stars.length === 1}<button class="secondary" onclick={close}>Skip</button>{/if}
+        </div>
       </div>
-      {#if arrived}<p class="dim small">Tracking is on, so it should stay put while you centre it.</p>{/if}
-      {#if mount.status === 'sim'}<p class="dim small">Practice: "It's in the middle" pretends you centred it perfectly.</p>{/if}
+      {#if mount.status === 'sim'}<p class="dim small">Practice: "It's centred" pretends it was centred perfectly.</p>{/if}
     {/if}
   {:else}
-    <h2>Aligned! 🎉</h2>
+    <h2>Aligned</h2>
     <div class="kv">
-      <span class="k">Stars</span><span>{mount.model.stars.map((s) => s.name).join(' + ')}</span>
+      <span class="k">Targets</span><span>{mount.model.stars.map((s) => s.name).join(' + ')}</span>
       <span class="k">North was off by</span><span>{azOffset(mount.model).toFixed(1)}°</span>
       <span class="k">Level was off by</span><span>{mount.model.zAlt.toFixed(1)}°</span>
       {#if mount.model.quality}<span class="k">Tripod tilt</span><span>{mount.model.quality.tiltDeg.toFixed(1)}°</span>{/if}
     </div>
     {#if sepErr > tf / 2}
-      <p class="err">The two stars don't quite agree ({sepErr.toFixed(2)}°). Maybe one wasn't centred, or it was the wrong star. Redo the alignment if go-tos miss.</p>
+      <p class="err">The two targets don't quite agree ({sepErr.toFixed(2)}°). One may not have been centred, or it was the wrong star. Redo the alignment if go-tos miss.</p>
     {:else}
-      <p>Go-tos should land well inside your {tf.toFixed(1)}° view. Pick something and press <b>Go to it!</b></p>
+      <p>Go-tos should land inside the {tf.toFixed(2)}° view at {app.settings.eyepiece} mm. If something isn't quite centred, centre it and press <b>Track this spot</b> on the Drive tab.</p>
     {/if}
-    <button class="big go" onclick={close}>Let's look at things</button>
+    <button class="big go" onclick={close}>Done</button>
   {/if}
 </div>

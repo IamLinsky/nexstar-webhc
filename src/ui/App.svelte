@@ -11,6 +11,7 @@
   import ConnectDialog from './ConnectDialog.svelte';
   import LocationDialog from './LocationDialog.svelte';
   import AlignCard from './AlignCard.svelte';
+  import MoveCard from './MoveCard.svelte';
 
   let map: SkyMap;
 
@@ -80,6 +81,7 @@
   }
 
   onMount(() => {
+    app.showOnMap = (o) => map.showObject(o);
     boot();
     if (!app.settings.site) app.dialog = 'location';
     const vis = () => document.hidden && onBlur();
@@ -118,7 +120,7 @@
     <div class="cd-box">
       <div>{app.countdown.label}</div>
       <div class="cd-num">{app.countdown.n}</div>
-      <div class="dim">Stand back from the telescope</div>
+      <div class="dim">The telescope is about to move.</div>
       <div class="row center gap">
         <button class="secondary" onclick={() => { app.cancelCountdown(); app.say('Cancelled.'); }}>Cancel</button>
         <button class="estop" onclick={estop}>STOP</button>
@@ -126,6 +128,8 @@
     </div>
   </div>
 {/if}
+
+{#if mount.slewInfo}<MoveCard />{/if}
 
 {#if app.toast}
   <div class="toast {app.toast.kind}">{app.toast.text}</div>

@@ -25,7 +25,7 @@ export const DEFAULTS: Settings = {
   altLimit: 10,
   countdown: 3,
   telescope: 'nexstar102gt',
-  eyepiece: 21,
+  eyepiece: 0, // 0 = not chosen yet: the widest eyepiece in the list is used
   showLines: true,
   showNames: true,
   trackMode: 'goto',

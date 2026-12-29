@@ -23,11 +23,11 @@
     const m = f.body('Moon');
     return { up: m.alt > 0, illum: Math.round((m.illum ?? 0) * 100), name: moonPhaseName(new Date()) };
   });
+  // everything above the lowest height that's worth a look (curated, more than a dot); no fixed number
   const best = $derived(
     rows
-      .filter((r) => r.p.alt > 20 && r.o.fact && r.o.wow >= 5)
-      .sort((a, b) => b.o.wow - a.o.wow || b.p.alt - a.p.alt)
-      .slice(0, 6),
+      .filter((r) => r.p.alt >= app.settings.altLimit && r.o.fact && r.o.wow >= 5 && (r.o.type !== 'star' || r.o.sizeArcmin > 0))
+      .sort((a, b) => b.o.wow - a.o.wow || b.p.alt - a.p.alt),
   );
   const list = $derived.by(() => {
     const s = q.trim().toLowerCase();
@@ -53,7 +53,7 @@
       <button class="fchip" class:on={filter === k} onclick={() => (filter = k)}>{label}</button>
     {/each}
   </div>
-  <div class="skycond">🌙 {moon.name}, {moon.illum}% lit{moon.up ? ', up now' : ', down'}</div>
+  <div class="skycond">Moon: {moon.name}, {moon.illum}% lit{moon.up ? ', up now' : ', down'}</div>
   {#if app.dataError}<div class="err">{app.dataError}</div>{:else if !app.data}<div class="loading">Loading stars and objects…</div>{/if}
 
   {#if !q && best.length}

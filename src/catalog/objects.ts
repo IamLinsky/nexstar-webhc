@@ -113,18 +113,37 @@ export function buildObjects(data: SkyData | null): SkyObject[] {
 
 export const TYPE_LABEL: Record<ObjType, string> = { moon: 'Moon', planet: 'Planet', star: 'Star', cluster: 'Star cluster', nebula: 'Nebula', galaxy: 'Galaxy', other: 'Object' };
 
-/** Good alignment targets that are up now: bright stars and planets, 20–75° up. */
-export function alignCandidates(objs: SkyObject[], f: SkyFrame, exclude: AltAz[] = []): { o: SkyObject; p: AltAz }[] {
+export type AlignChoice = { o: SkyObject; p: AltAz; ok: boolean; why: string };
+export const MIN_APART = 40; // degrees between the two alignment targets, on the sky
+
+/**
+ * Every alignment target that is up: bright stars 20–75° up and bright planets above the lowest height,
+ * brightest first, the Moon last (allowed, never the default). For the second target, the ones less
+ * than MIN_APART from the first stay in the list with ok = false and the reason; the rest come
+ * closest-to-90°-apart first.
+ */
+export function alignCandidates(objs: SkyObject[], f: SkyFrame, opts: { first?: AltAz | null; firstName?: string; skipped?: string[]; altLimit?: number } = {}): AlignChoice[] {
+  const { first = null, firstName = '', skipped = [], altLimit = 10 } = opts;
   const sepTo = (a: AltAz, b: AltAz) => {
     const r = Math.PI / 180;
     const c = Math.sin(a.alt * r) * Math.sin(b.alt * r) + Math.cos(a.alt * r) * Math.cos(b.alt * r) * Math.cos((a.az - b.az) * r);
     return Math.acos(Math.max(-1, Math.min(1, c))) / r;
   };
   return objs
-    .filter((o) => (o.type === 'star' && o.mag < 1.6) || (o.type === 'planet' && o.mag < 1.5) || o.type === 'moon')
+    .filter((o) => ((o.type === 'star' && o.mag < 1.6) || (o.type === 'planet' && o.mag < 1.5) || o.type === 'moon') && !skipped.includes(o.id))
     .map((o) => ({ o, p: position(o, f) }))
-    .filter(({ p }) => p.alt > 20 && p.alt < 75 && exclude.every((e) => sepTo(e, p) > 40))
-    .sort((a, b) => (a.o.type === 'moon' ? 1 : 0) - (b.o.type === 'moon' ? 1 : 0) || a.o.mag - b.o.mag);
+    .filter(({ o, p }) => (o.type === 'star' ? p.alt > 20 && p.alt < 75 : p.alt >= altLimit && p.alt < 80))
+    .map(({ o, p }) => {
+      const apart = first ? sepTo(first, p) : 180;
+      const used = !!first && o.name === firstName;
+      const ok = !used && apart >= MIN_APART;
+      return { o, p, ok, why: used ? 'used as the first target' : ok ? '' : `only ${Math.round(apart)}° from the first`, apart };
+    })
+    .sort((a, b) =>
+      Number(b.ok) - Number(a.ok) ||
+      (first ? Math.abs(a.apart - 90) - Math.abs(b.apart - 90) : (a.o.type === 'moon' ? 1 : 0) - (b.o.type === 'moon' ? 1 : 0) || a.o.mag - b.o.mag),
+    )
+    .map(({ o, p, ok, why }) => ({ o, p, ok, why }));
 }
 
 // ---------------------------------------------------------------- eyepieces

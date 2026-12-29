@@ -55,7 +55,7 @@
     <p class="dim">The app needs your location to know where the stars, the Moon and the Sun are. Time comes from this laptop's clock: {app.now.toLocaleString()}.</p>
     {#if app.settings.site}<p>Now: <b>{app.settings.site.label}</b> ({app.settings.site.lat.toFixed(3)}°, {app.settings.site.lon.toFixed(3)}°)</p>{/if}
     <div class="row gap">
-      <button class="big go" disabled={busy} onclick={here}>📍 Use my location</button>
+      <button class="big go" disabled={busy} onclick={here}>Use my location</button>
     </div>
     <div class="row gap">
       <input placeholder="ZIP code" bind:value={zip} size="8" onkeydown={(e) => e.key === 'Enter' && byZip()} />

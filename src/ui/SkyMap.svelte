@@ -50,6 +50,7 @@
       showNames: app.settings.showNames,
       altLimit: app.settings.altLimit,
       alignTarget: app.align?.target?.o ?? null,
+      alignTargets: app.alignTargets,
     });
     app.mapCentre = { az: view.az, alt: view.alt };
     fovText = view.fov < 10 ? `${view.fov.toFixed(1)}°` : `${Math.round(view.fov)}°`;
@@ -196,7 +197,7 @@
 
   // redraw when anything drawn changes
   $effect(() => {
-    void [app.align, app.data, app.selected, app.settings.eyepiece, app.settings.showLines, app.settings.showNames, app.follow, app.align?.target, mount.enc, mount.model];
+    void [app.align, app.alignTargets, app.data, app.selected, app.settings.eyepiece, app.settings.showLines, app.settings.showNames, app.follow, app.align?.target, mount.enc, mount.model];
     redraw();
   });
 </script>
