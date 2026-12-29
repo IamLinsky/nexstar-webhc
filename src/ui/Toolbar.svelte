@@ -1,7 +1,8 @@
 <script lang="ts">
   import { app } from '../app/store.svelte';
   import { mount } from '../mount/controller.svelte';
-  import { EYEPIECES, epLabel, epNumbers, maxUsefulMag } from '../catalog/objects';
+  import { epChoices, epLabel, epNumbers, maxUsefulMag } from '../catalog/objects';
+  import { eyepieceFor } from '../catalog/advisor';
 
   let { onFollow, onPointHere, onStop }: { onFollow: (m: 'free' | 'scope') => void; onPointHere: () => void; onStop: () => void } = $props();
 
@@ -29,16 +30,7 @@
     if (mount.joyActive) return { verb: 'Driving', name: '', cls: 'track' };
     return { verb: 'Stopped', name: '', cls: 'track off' };
   });
-  const best = $derived.by(() => {
-    const o = app.selected;
-    if (!o) return null;
-    if (o.type === 'planet' || o.type === 'moon') return o.type === 'moon' ? 21 : 7;
-    if (o.sizeArcmin === 0) return 21;
-    const needDeg = o.sizeArcmin / 60 / 0.55;
-    let pick = 21;
-    for (const f of [...EYEPIECES].sort((a, b) => a - b)) if (epNumbers(f).tfov >= needDeg) { pick = f; break; }
-    return pick;
-  });
+  const best = $derived(app.selected ? eyepieceFor(app.selected)?.f ?? null : null);
 </script>
 
 <svelte:window onclick={(e) => { if (!(e.target as HTMLElement).closest('.menu, .menu-btn')) menu = null; }} />
@@ -49,7 +41,7 @@
     <button class="chip {conn.cls}" onclick={() => (app.dialog = 'connect')} title="Telescope connection">
       <span class="dot" class:pulse={mount.status === 'connecting'}></span>{conn.text}
     </button>
-    <button class="chip" class:warn={!mount.model.stars.length} onclick={() => (app.align = { step: 'home', stars: [], target: null, skipped: [] })} title="Alignment">
+    <button class="chip" class:warn={!mount.model.stars.length} onclick={() => (app.align = { step: 'where', stars: [], target: null, skipped: [] })} title="Alignment">
       🎯 {alignText}
     </button>
     <div class="seg" role="group" aria-label="Sky map follows">
@@ -74,7 +66,7 @@
 {#if menu === 'ep'}
   <div class="menu glass-solid" style="left:{menuPos.left}px; top:{menuPos.top}px">
     <h4>Eyepiece in the {app.settings.telescope === 'nexstar102gt' ? 'telescope' : 'Draco 62'}</h4>
-    {#each EYEPIECES as f (f)}
+    {#each epChoices().map((c) => c.f) as f (f)}
       {@const n = epNumbers(f)}
       <button class:on={app.settings.eyepiece === f} onclick={() => { app.settings.eyepiece = f; app.save(); menu = null; }}>
         <span>{epLabel(f)}<br /><span class="dim small">{n.mag.toFixed(0)}× · {n.tfov.toFixed(2)}° view</span></span>

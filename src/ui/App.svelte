@@ -12,12 +12,17 @@
   import LocationDialog from './LocationDialog.svelte';
   import AlignCard from './AlignCard.svelte';
   import MoveCard from './MoveCard.svelte';
+  import ResumeCard from './ResumeCard.svelte';
 
   let map: SkyMap;
 
   function estop() {
+    // remember what it was doing, so the card after STOP can offer to carry on
+    const going = app.countdown?.target ?? mount.slewTarget;
+    const following = mount.tracking;
     app.cancelCountdown();
     mount.stop();
+    if (!app.align) app.resume = going ? { t: going, goto: true } : following ? { t: following, goto: false } : app.resume;
     app.say('Stopped.');
   }
 
@@ -31,7 +36,8 @@
       if (!mount.model.stars.length) return app.say('Align the telescope first (🎯 Align).', 'warn');
       if (!chk.ok) return app.say(chk.why, 'warn');
       const rd = f.toRaDec(SkyFrame.unrefract(c));
-      app.withCountdown('Going to the map centre', () => mount.goto({ name: 'map centre', at: (fr) => fr.altaz(rd.ra, rd.dec, true) }));
+      const t = { name: 'the map centre', at: (fr: SkyFrame) => fr.altaz(rd.ra, rd.dec, true) };
+      app.withCountdown('Going to the map centre', () => mount.goto(t), t);
     } else if (mount.trackPaused) {
       mount.startTracking(mount.trackPaused);
     } else {
@@ -92,6 +98,10 @@
   $effect(() => {
     document.body.classList.toggle('night', app.night);
   });
+  // the card after STOP goes once the telescope has something new to do, or the connection is gone
+  $effect(() => {
+    if (app.resume && (mount.slewing || mount.tracking || mount.joyActive || !mount.connected)) app.resume = null;
+  });
   // keep the align card in sync after a lost connection
   $effect(() => {
     if (!mount.connected && app.align?.target) app.align = { ...app.align, target: null };
@@ -129,7 +139,7 @@
   </div>
 {/if}
 
-{#if mount.slewInfo}<MoveCard />{/if}
+{#if mount.slewInfo}<MoveCard />{:else if app.resume}<ResumeCard />{/if}
 
 {#if app.toast}
   <div class="toast {app.toast.kind}">{app.toast.text}</div>

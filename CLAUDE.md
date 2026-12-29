@@ -33,7 +33,7 @@ browser talks straight to the mount's two motor controllers over the **AUX bus**
 | `index.html`, `src/main.ts`, `src/ui/` | **The real app** (Phase 3): Vite + TypeScript + Svelte 5. `ui/` holds the components (App, SkyMap, Toolbar, panels, AlignCard, dialogs) |
 | `src/astro/` | `vec.ts` (alt/az vectors, x=east y=north z=up), `sky.ts` (`SkyFrame`: astronomy-engine wrapper, J2000 → alt/az), `pointing.ts` (1- and 2-star alt-az model with altitude index error), unit tests |
 | `src/mount/` | `MountDriver` interface; `auxmount.ts` (real mount over `AuxBus`, STOP jumps the queue), `sim.ts` (SimMount with a hidden random misalignment), `controller.svelte.ts` (polling, go-to fast→slow, tracking, joystick watchdog, STOP) |
-| `src/catalog/` | `data.ts` (d3-celestial stars, constellations and Messier from jsDelivr, cached), `objects.ts` (curated objects with kid facts, planets, eyepieces), `scope.svelte.ts` (telescope presets) |
+| `src/catalog/` | `data.ts` (d3-celestial stars, constellations and Messier from jsDelivr, cached), `objects.ts` (curated objects with facts, planets, alignment candidates), `scope.svelte.ts` (telescope presets and the editable eyepiece list), `advisor.ts` (best eyepiece, sky darkness + Moon ranking) |
 | `src/app/` | `store.svelte.ts` (app state), `settings.ts` (localStorage), `safety.ts` (daytime, altitude, Sun along the slew path) |
 | `docs/first-night-app-test.md` | Checklist for the first night with the app |
 | `docs/first-night-checklist.md` | Draft one-page checklist for the grown-up: before the child comes out, with the child, when something goes wrong |
@@ -177,8 +177,12 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
   Tested against SimMount only. The reviewed mockup design is ported (2026-12-29): set-up steps,
   alignment targets as tiles with cyan diamonds and fly-to, second target ≥ 40° away, Joystick |
   Arrow buttons switch, big 1–9 speed slider, exact numbers in Info, progress card, straight-line
-  go-tos in variable-rate mode. Not yet: game controller, PWA/offline, Save/Confirm settings,
-  phone layout, light-pollution ranking, GitHub Pages workflow.
+  go-tos in variable-rate mode. Also in (2026-12-29): Setup with an editable eyepiece list, sky
+  darkness and Save → Confirm / Cancel / Undo; ranking by sky darkness and the Moon with "too faint"
+  notes; "What you will see" eyepiece preview; pinned Go to it; the card after STOP; the wide Back
+  to the telescope button; empty-sky taps; the alignment Where step, Back and step counter.
+  Not yet: game controller, PWA/offline, automatic light-pollution data (manual setting for now),
+  auto-reconnect, Wikipedia facts, OpenNGC, map picker, GitHub Pages workflow; phone layout last.
   - Stack: Vite + TypeScript + Svelte 5 (+ `vite-plugin-pwa` later), deployed to GitHub Pages
     by GitHub Actions (workflow not written yet).
   - Node is for development only. Run `npm run dev` only while working, and stop it after.

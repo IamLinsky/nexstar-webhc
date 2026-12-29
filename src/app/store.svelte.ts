@@ -1,6 +1,6 @@
 // App-wide state shared by the components (Svelte 5 runes).
 import { loadSkyData, type SkyData } from '../catalog/data';
-import { EYEPIECES, buildObjects, position, setTelescope, type SkyObject } from '../catalog/objects';
+import { buildObjects, epChoices, position, setEyepieces, setTelescope, type SkyObject } from '../catalog/objects';
 import type { Sample } from '../astro/pointing';
 import type { Site } from '../astro/sky';
 import { mount, type Target } from '../mount/controller.svelte';
@@ -8,7 +8,8 @@ import { loadAlignment, loadSettings, saveAlignment, saveSettings, type Settings
 
 /** Start with the widest eyepiece in the list, whatever it is (no hard-coded 21 mm). */
 function withEyepiece(s: Settings): Settings {
-  if (!EYEPIECES.includes(s.eyepiece)) s.eyepiece = Math.max(...EYEPIECES);
+  const fs = epChoices(s.eyepieces).map((c) => c.f);
+  if (fs.length && !fs.includes(s.eyepiece)) s.eyepiece = Math.max(...fs);
   return s;
 }
 
@@ -27,8 +28,10 @@ class Store {
   night = $state(false);
   dialog = $state<null | 'connect' | 'location'>(null);
   toast = $state<{ text: string; kind: string; id: number } | null>(null);
-  countdown = $state<{ n: number; label: string; go: () => void } | null>(null);
-  align = $state<{ step: 'home' | 'star' | 'done'; stars: Sample[]; target: { o: SkyObject } | null; skipped?: string[] } | null>(null);
+  countdown = $state.raw<{ n: number; label: string; go: () => void; target?: Target } | null>(null);
+  /** After a STOP: one button to carry on (the stopped go-to again, or following the same thing again). */
+  resume = $state.raw<{ t: Target; goto: boolean } | null>(null);
+  align = $state<{ step: 'where' | 'home' | 'star' | 'done'; stars: Sample[]; target: { o: SkyObject } | null; skipped?: string[] } | null>(null);
   /** Set by the app shell: fly the sky map to an object (and switch to Free). */
   showOnMap: (o: SkyObject) => void = () => {};
   /** The usable alignment targets, for the diamonds on the map (written by the alignment card). */
@@ -41,8 +44,10 @@ class Store {
   }
 
   save() {
+    withEyepiece(this.settings); // the eyepiece that's in must still be on the list
     saveSettings($state.snapshot(this.settings) as Settings);
     setTelescope(this.settings.telescope);
+    setEyepieces($state.snapshot(this.settings.eyepieces));
     mount.site = this.site;
     mount.altLimit = this.settings.altLimit;
     mount.trackMode = this.settings.trackMode;
@@ -57,10 +62,11 @@ class Store {
   }
 
   /** Run `go` after the countdown overlay (Cancel and STOP abort it). */
-  withCountdown(label: string, go: () => void) {
+  withCountdown(label: string, go: () => void, target?: Target) {
+    this.resume = null;
     const n = Math.max(0, Math.round(this.settings.countdown));
     if (n === 0) return go();
-    this.countdown = { n, label, go };
+    this.countdown = { n, label, go, target };
     const tick = () => {
       if (!this.countdown || this.countdown.go !== go) return;
       if (this.countdown.n <= 1) {

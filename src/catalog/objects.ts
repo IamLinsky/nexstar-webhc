@@ -16,6 +16,7 @@ export type SkyObject = {
   fact?: string;
   stats?: Record<string, string>;
   wow: number; // 0..10, how exciting for a child
+  lp?: number; // 0..1, how much city light and moonlight wash it out (see advisor.ts)
   mag: number;
   sizeArcmin: number;
   ra?: number; // J2000 degrees
@@ -52,22 +53,22 @@ const CURATED: SkyObject[] = [
     stats: { Year: '84 Earth years' } },
   { id: 'neptune', name: 'Neptune', type: 'planet', icon: '🔷', planet: 'Neptune', mag: 7.8, sizeArcmin: 0.04, wow: 2,
     fact: 'The farthest planet. A very faint blue dot: a real challenge!', stats: {} },
-  { id: 'M42', name: 'Orion Nebula', type: 'nebula', icon: '☁️', cat: 'M42', con: 'Orion', ra: h(5.588), dec: -5.39, mag: 4, sizeArcmin: 65, wow: 9,
+  { id: 'M42', lp: 0.35, name: 'Orion Nebula', type: 'nebula', icon: '☁️', cat: 'M42', con: 'Orion', ra: h(5.588), dec: -5.39, mag: 4, sizeArcmin: 65, wow: 9,
     fact: 'A giant cloud of gas where new stars are being born right now! The light you see left it about 1,300 years ago.',
     stats: { Distance: '1,344 light years', Brightness: 'easy' } },
-  { id: 'M45', name: 'Pleiades', type: 'cluster', icon: '✨', cat: 'M45', con: 'Taurus', ra: h(3.79), dec: 24.1, mag: 1.6, sizeArcmin: 110, wow: 9,
+  { id: 'M45', lp: 0.15, name: 'Pleiades', type: 'cluster', icon: '✨', cat: 'M45', con: 'Taurus', ra: h(3.79), dec: 24.1, mag: 1.6, sizeArcmin: 110, wow: 9,
     fact: 'Also called the Seven Sisters. These young blue stars were born together about 100 million years ago.',
     stats: { Distance: '444 light years', Brightness: 'very easy' } },
-  { id: 'M31', name: 'Andromeda Galaxy', type: 'galaxy', icon: '🌀', cat: 'M31', con: 'Andromeda', ra: h(0.712), dec: 41.27, mag: 3.4, sizeArcmin: 178, wow: 8,
+  { id: 'M31', lp: 0.75, name: 'Andromeda Galaxy', type: 'galaxy', icon: '🌀', cat: 'M31', con: 'Andromeda', ra: h(0.712), dec: 41.27, mag: 3.4, sizeArcmin: 178, wow: 8,
     fact: "The farthest thing you can see with just your eyes! A whole galaxy of a trillion stars, 2.5 million light years away.",
     stats: { Distance: '2.5 million ly', Brightness: 'easy (fuzzy)' } },
-  { id: 'M44', name: 'Beehive Cluster', type: 'cluster', icon: '🐝', cat: 'M44', con: 'Cancer', ra: h(8.67), dec: 19.67, mag: 3.7, sizeArcmin: 95, wow: 6,
+  { id: 'M44', lp: 0.3, name: 'Beehive Cluster', type: 'cluster', icon: '🐝', cat: 'M44', con: 'Cancer', ra: h(8.67), dec: 19.67, mag: 3.7, sizeArcmin: 95, wow: 6,
     fact: 'A swarm of stars that looks like bees around a hive.', stats: { Distance: '577 light years' } },
-  { id: 'dbl', name: 'Double Cluster', type: 'cluster', icon: '👯', cat: 'NGC 869/884', con: 'Perseus', ra: h(2.33), dec: 57.13, mag: 3.7, sizeArcmin: 60, wow: 7,
+  { id: 'dbl', lp: 0.3, name: 'Double Cluster', type: 'cluster', icon: '👯', cat: 'NGC 869/884', con: 'Perseus', ra: h(2.33), dec: 57.13, mag: 3.7, sizeArcmin: 60, wow: 7,
     fact: 'Two star clusters side by side, like twin sparkly treasure piles.', stats: { Distance: '7,500 light years' } },
-  { id: 'M35', name: 'M35', type: 'cluster', icon: '✨', cat: 'M35', con: 'Gemini', ra: h(6.15), dec: 24.33, mag: 5.1, sizeArcmin: 28, wow: 5,
+  { id: 'M35', lp: 0.45, name: 'M35', type: 'cluster', icon: '✨', cat: 'M35', con: 'Gemini', ra: h(6.15), dec: 24.33, mag: 5.1, sizeArcmin: 28, wow: 5,
     fact: 'A rich cluster at the feet of the Gemini twins.', stats: { Distance: '2,800 ly' } },
-  { id: 'M13', name: 'Hercules Cluster', type: 'cluster', icon: '🔮', cat: 'M13', con: 'Hercules', ra: h(16.695), dec: 36.46, mag: 5.8, sizeArcmin: 20, wow: 6,
+  { id: 'M13', lp: 0.5, name: 'Hercules Cluster', type: 'cluster', icon: '🔮', cat: 'M13', con: 'Hercules', ra: h(16.695), dec: 36.46, mag: 5.8, sizeArcmin: 20, wow: 6,
     fact: 'A ball of hundreds of thousands of old stars.', stats: { Distance: '22,000 ly' } },
   { id: 'sirius', name: 'Sirius', type: 'star', icon: '⭐', ra: h(6.7525), dec: -16.7161, mag: -1.46, sizeArcmin: 0, wow: 7,
     fact: "The brightest star in the night sky! It twinkles in many colours when it's low.", stats: { Distance: '8.6 light years' } },
@@ -146,14 +147,5 @@ export function alignCandidates(objs: SkyObject[], f: SkyFrame, opts: { first?: 
     .map(({ o, p, ok, why }) => ({ o, p, ok, why }));
 }
 
-// ---------------------------------------------------------------- eyepieces
-import { SCOPE } from './scope.svelte';
-export { SCOPE, TELESCOPES, setTelescope, maxUsefulMag, type Telescope } from './scope.svelte';
-export const H_FL = 12.5;
-export const EYEPIECES = [7, 10, H_FL, 14, 17, 21];
-export const afovFor = (f: number) => (f === H_FL ? 40 : 40 + ((21 - f) / 14) * 20);
-export const epLabel = (f: number) => `${f} mm · ${f === H_FL ? 'Huygens (original)' : 'SV135 zoom'}`;
-export function epNumbers(f: number) {
-  const mag = SCOPE.focal / f;
-  return { mag, tfov: afovFor(f) / mag };
-}
+// ---------------------------------------------------------------- optics (telescope + eyepieces live in scope.svelte.ts)
+export { SCOPE, TELESCOPES, setTelescope, setEyepieces, maxUsefulMag, epChoices, widestEyepiece, afovFor, epLabel, epNumbers, type Telescope, type Eyepiece, type EpChoice } from './scope.svelte';

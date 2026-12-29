@@ -4,8 +4,8 @@
   import { checkGoto } from '../app/safety';
   import { SkyFrame } from '../astro/sky';
   import { compass } from '../astro/vec';
-  import { azOffset, fromSamples } from '../astro/pointing';
-  import { EYEPIECES, H_FL, alignCandidates, epNumbers, position, type SkyObject } from '../catalog/objects';
+  import { HOME_MODEL, azOffset, fromSamples } from '../astro/pointing';
+  import { alignCandidates, epNumbers, position, widestEyepiece, type SkyObject } from '../catalog/objects';
   import { saveAlignment } from '../app/settings';
 
   const a = $derived(app.align!);
@@ -22,8 +22,10 @@
     return () => (app.alignTargets = []);
   });
   let working = $state(false);
-  const widest = Math.max(...EYEPIECES);
-  const widestText = widest === H_FL ? `the ${widest} mm` : `the zoom, set to ${widest} mm`;
+  const widestText = $derived.by(() => {
+    const w = widestEyepiece();
+    return !w ? 'none is on the list yet (Setup)' : w.zoom ? `the zoom, set to ${w.f} mm` : `the ${w.f} mm`;
+  });
 
   const saved = loadAlignment();
   const canKeep = $derived(
@@ -41,6 +43,18 @@
   });
 
   const close = () => (app.align = null);
+  // where we are in the 4 steps: Where?, Set up, First target, Second target
+  const stepNo = $derived(a.step === 'where' ? 1 : a.step === 'home' ? 2 : a.step === 'star' ? 3 + Math.min(1, a.stars.length) : 4);
+  function back() {
+    if (a.step === 'home') app.align = { ...a, step: 'where' };
+    else if (a.step === 'star' && a.stars.length === 0) app.align = { ...a, step: 'home', target: null };
+    else if (a.step === 'star') {
+      // back from the second target: redo the first one
+      mount.model = HOME_MODEL;
+      app.align = { step: 'star', stars: [], target: null, skipped: [] };
+    }
+  }
+  const site = $derived(app.settings.site);
 
   async function setHome() {
     working = true;
@@ -80,7 +94,7 @@
         app.panel = 'drive';
         app.say(`Arrived near ${o.name}. Centre it with the finder and the joystick.`);
       }
-    });
+    }, app.targetFor(o));
   }
 
   async function centred() {
@@ -101,9 +115,14 @@
 </script>
 
 <div id="aligncard" class="aligncard glass-solid">
-  <button class="close" style="position:absolute; right:10px; top:8px" onclick={close}>✕</button>
+  <div class="ac-head">
+    <button class="icon" title="Back" aria-label="Back" disabled={a.step === 'where' || a.step === 'done' || !!mount.slewing} onclick={back}>←</button>
+    <small class="dim">{a.step === 'done' ? 'Done' : `Step ${stepNo} of 4`}</small>
+    <button class="icon" title="Close" aria-label="Close" onclick={close}>✕</button>
+  </div>
   <div class="steps">
-    <div class="st" class:done={a.step !== 'home'} class:cur={a.step === 'home'}><div class="b"></div>Set up</div>
+    <div class="st" class:done={a.step !== 'where'} class:cur={a.step === 'where'}><div class="b"></div>Where?</div>
+    <div class="st" class:done={a.step === 'star' || a.step === 'done'} class:cur={a.step === 'home'}><div class="b"></div>Set up</div>
     <div class="st" class:done={a.stars.length >= 1} class:cur={a.step === 'star' && a.stars.length === 0}><div class="b"></div>First target</div>
     <div class="st" class:done={a.stars.length >= 2} class:cur={a.step === 'star' && a.stars.length === 1}><div class="b"></div>Second target</div>
   </div>
@@ -112,6 +131,20 @@
     <h2>Connect first</h2>
     <p>Connect the telescope (or Practice mode) to align it.</p>
     <button class="big go" onclick={() => (app.dialog = 'connect')}>Connect…</button>
+  {:else if a.step === 'where'}
+    <h2>Where are you?</h2>
+    <p class="dim">Location and time decide where everything is in the sky.</p>
+    {#if site}
+      <p>Same place as last time: <b>{site.label ?? 'saved place'}</b> <span class="dim small">({site.lat.toFixed(2)}°, {site.lon.toFixed(2)}°)</span></p>
+      <p class="dim small">Time from this laptop: {app.now.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</p>
+      <div class="actions">
+        <button class="big go" onclick={() => (app.align = { ...a, step: 'home' })}>Use this place</button>
+        <button class="secondary" onclick={() => (app.dialog = 'location')}>Somewhere else…</button>
+      </div>
+    {:else}
+      <p>No location saved yet.</p>
+      <button class="big go" onclick={() => (app.dialog = 'location')}>Set the location…</button>
+    {/if}
   {:else if a.step === 'home'}
     <h2>Get the telescope ready</h2>
     {#if !app.settings.site}<p class="err">Set your location first. <button class="secondary sm" onclick={() => (app.dialog = 'location')}>Set location</button></p>{/if}
@@ -159,6 +192,7 @@
       {#if mount.status === 'sim'}<p class="dim small">Practice: "It's centred" pretends it was centred perfectly.</p>{/if}
     {/if}
   {:else}
+    {@const w = widestEyepiece()}
     <h2>Aligned</h2>
     <div class="kv">
       <span class="k">Targets</span><span>{mount.model.stars.map((s) => s.name).join(' + ')}</span>
@@ -169,7 +203,7 @@
     {#if sepErr > tf / 2}
       <p class="err">The two targets don't quite agree ({sepErr.toFixed(2)}°). One may not have been centred, or it was the wrong star. Redo the alignment if go-tos miss.</p>
     {:else}
-      <p>Go-tos should land inside the {tf.toFixed(2)}° view at {app.settings.eyepiece} mm. If something isn't quite centred, centre it and press <b>Track this spot</b> on the Drive tab.</p>
+      <p>{#if w}Things should land inside the {epNumbers(w.f).tfov.toFixed(2)}° view at {w.f} mm{w.zoom ? ', so look there first, then zoom in' : ''}.{/if} If something isn't quite centred after a go-to, centre it and press <b>Track this spot</b> on the Drive tab.</p>
     {/if}
     <button class="big go" onclick={close}>Done</button>
   {/if}

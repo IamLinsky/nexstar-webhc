@@ -3,6 +3,7 @@
   import { SkyFrame, moonPhaseName } from '../astro/sky';
   import { compass } from '../astro/vec';
   import { position, type ObjType, type SkyObject } from '../catalog/objects';
+  import { SKY_LEVELS, seeing } from '../catalog/advisor';
 
   let { onShow }: { onShow: (o: SkyObject) => void } = $props();
 
@@ -15,7 +16,8 @@
   const rows = $derived.by(() => {
     void tick;
     const f = new SkyFrame(new Date(), app.site);
-    return app.objects.map((o) => ({ o, p: position(o, f) }));
+    const sky = app.settings.sky;
+    return app.objects.map((o) => ({ o, p: position(o, f), s: seeing(o, f, sky) }));
   });
   const moon = $derived.by(() => {
     void tick;
@@ -23,11 +25,15 @@
     const m = f.body('Moon');
     return { up: m.alt > 0, illum: Math.round((m.illum ?? 0) * 100), name: moonPhaseName(new Date()) };
   });
-  // everything above the lowest height that's worth a look (curated, more than a dot); no fixed number
+  // Tonight's best: above the lowest height, more than a dot in the telescope, and showing well with
+  // tonight's sky and Moon (score = wow × how well it shows); the Moon and bright planets always count.
+  // No fixed number.
+  const showpiece = (o: SkyObject) => ['moon', 'jupiter', 'saturn', 'venus', 'mars'].includes(o.id);
   const best = $derived(
     rows
-      .filter((r) => r.p.alt >= app.settings.altLimit && r.o.fact && r.o.wow >= 5 && (r.o.type !== 'star' || r.o.sizeArcmin > 0))
-      .sort((a, b) => b.o.wow - a.o.wow || b.p.alt - a.p.alt),
+      .filter((r) => r.p.alt >= app.settings.altLimit && r.o.fact && (r.o.type !== 'star' || r.o.sizeArcmin > 0))
+      .filter((r) => showpiece(r.o) || r.s.score >= 3.5)
+      .sort((a, b) => b.s.score - a.s.score || b.p.alt - a.p.alt),
   );
   const list = $derived.by(() => {
     const s = q.trim().toLowerCase();
@@ -53,7 +59,9 @@
       <button class="fchip" class:on={filter === k} onclick={() => (filter = k)}>{label}</button>
     {/each}
   </div>
-  <div class="skycond">Moon: {moon.name}, {moon.illum}% lit{moon.up ? ', up now' : ', down'}</div>
+  <button class="skycond" title="How dark is the sky tonight? (set in Setup)" onclick={() => (app.panel = 'setup')}>
+    <b>{SKY_LEVELS[app.settings.sky].name}</b> · Moon {moon.illum}% lit, {moon.up ? 'up' : 'down'} <span class="dim">({moon.name.toLowerCase()})</span>
+  </button>
   {#if app.dataError}<div class="err">{app.dataError}</div>{:else if !app.data}<div class="loading">Loading stars and objects…</div>{/if}
 
   {#if !q && best.length}
@@ -62,7 +70,7 @@
       {#each best as r (r.o.id)}
         <button class="tile" class:sel={app.selected?.id === r.o.id} onclick={() => pick(r.o)}>
           <span class="ti">{r.o.icon}</span>
-          <span><span class="tn">{r.o.name}</span><br /><span class="ta">{Math.round(r.p.alt)}° up · {compass(r.p.az)}</span></span>
+          <span><span class="tn">{r.o.name}</span><br /><span class="ta">{Math.round(r.p.alt)}° up · {compass(r.p.az)}</span>{#if r.s.why}<br /><span class="tw">{r.s.why}</span>{/if}</span>
         </button>
       {/each}
     </div>
@@ -71,9 +79,9 @@
   <h3>{q ? 'Found' : 'Everything up now'} <small>{list.length} shown</small></h3>
   <ul class="list">
     {#each list as r (r.o.id)}
-      <li class:sel={app.selected?.id === r.o.id} class:low={r.p.alt < app.settings.altLimit} onclick={() => pick(r.o)} onkeydown={(e) => e.key === 'Enter' && pick(r.o)} role="button" tabindex="0">
+      <li class:sel={app.selected?.id === r.o.id} class:low={r.p.alt < app.settings.altLimit} class:faint={r.s.loss > 0.6} onclick={() => pick(r.o)} onkeydown={(e) => e.key === 'Enter' && pick(r.o)} role="button" tabindex="0">
         <span class="li-i">{r.o.icon}</span>
-        <span>{r.o.name}{#if r.o.cat && r.o.cat !== r.o.name}<span class="dim small"> {r.o.cat}</span>{/if}</span>
+        <span>{r.o.name}{#if r.o.cat && r.o.cat !== r.o.name}<span class="dim small"> {r.o.cat}</span>{/if}{#if r.s.why && r.p.alt >= app.settings.altLimit}<br /><span class="tw">{r.s.why}</span>{/if}</span>
         <span class="li-a">{Math.round(r.p.alt)}°</span>
       </li>
     {/each}

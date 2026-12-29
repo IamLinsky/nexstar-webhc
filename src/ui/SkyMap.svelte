@@ -171,6 +171,9 @@
         app.selected = o;
         app.panel = 'info';
         redraw();
+      } else {
+        const c = r.unproject(e.clientX - box.left, e.clientY - box.top);
+        app.say(c.alt < 0 ? "That's below the horizon." : `Empty sky here: ${Math.round(c.alt)}° up · ${compass(c.az)}.`);
       }
     }
   }
@@ -218,4 +221,8 @@
   <button onclick={() => zoom(1.4)} title="Zoom out">－</button>
   <button onclick={() => setFollow('scope')} title="Back to the telescope">🔭</button>
 </div>
+{#if app.follow === 'free' && mount.connected}
+  <!-- in Free mode, a wide, labelled way back (it keeps the zoom, like the Map follows switch) -->
+  <button class="backbtn" onclick={() => setFollow('scope')}>🔭 Back to the telescope</button>
+{/if}
 <div id="compass" class="glass">{lookText}</div>

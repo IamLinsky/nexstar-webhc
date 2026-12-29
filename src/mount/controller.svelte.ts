@@ -22,6 +22,7 @@ export class MountController {
   enc = $state.raw<AltAz | null>(null); // last motor position
   answering = $state(true); // false when position polls keep failing
   slewing = $state<string | null>(null); // name of the go-to target
+  slewTarget = $state.raw<Target | null>(null); // the go-to target itself
   slewPhase = $state<'fast' | 'slow' | null>(null);
   /** For the progress card: when the go-to started and roughly how long it takes. */
   slewInfo = $state.raw<{ name: string; t0: number; secs: number } | null>(null);
@@ -140,6 +141,7 @@ export class MountController {
   private halt() {
     this.op++;
     this.slewing = null;
+    this.slewTarget = null;
     this.slewPhase = null;
     this.slewInfo = null;
     if (this.tracking) this.trackPaused = this.tracking;
@@ -168,6 +170,7 @@ export class MountController {
     this.tracking = null;
     this.trackPaused = null;
     this.slewing = t.name;
+    this.slewTarget = t;
     const start = this.enc ? encToSky(this.model, this.enc) : null;
     const far = start ? sep(start, t.at(this.frame())) : 90;
     this.slewInfo = { name: t.name, t0: Date.now(), secs: far / GOTO_FAST_DPS + 4 };
@@ -191,6 +194,7 @@ export class MountController {
         if (my !== this.op) return false;
       }
       this.slewing = null;
+      this.slewTarget = null;
       this.slewPhase = null;
       this.slewInfo = null;
       this.startTracking(t, my);

@@ -66,5 +66,5 @@ once with internet before going outside.
 
 ## Not in this version yet
 
-Game controller, Save/Confirm for settings (changes apply straight away), offline install (PWA),
-phone/tablet layout, curated "Tonight's best" ranking by light pollution, the eyepiece preview.
+Game controller, offline install (PWA), automatic light-pollution data (Setup has a manual sky
+darkness setting), automatic reconnect, Wikipedia facts, phone/tablet layout.

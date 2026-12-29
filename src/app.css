@@ -287,3 +287,35 @@ label.stack select, fieldset select { width: 100%; min-width: 0; max-width: 100%
 .aligncard .tile { padding: 6px; gap: 6px; }
 .aligncard .tile .ti { font-size: 20px; }
 .aligncard .tile .tn { font-size: 13px; }
+
+/* ---------- Setup: staged edits ---------- */
+.setup.confirming fieldset { opacity: .55; pointer-events: none; }
+.savebar { position: sticky; bottom: -14px; background: var(--glass-solid); padding: 10px 0; margin-bottom: -14px; }
+.savebar .savebtns .big { flex: 1; padding: 10px 14px; }
+.savebar .changes { margin: 0 0 6px; font-size: 13px; }
+.savebar .confirm-q { font-size: 13px; color: var(--warn); margin: 0 0 6px; }
+button.ep-item.add { width: 100%; }
+.addep { display: grid; gap: 6px; padding: 8px; border: 1px dashed var(--line); border-radius: 8px; font-size: 13px; }
+.addep .seg { justify-self: start; }
+
+/* ---------- Info: preview, pinned Go ---------- */
+.panel.infopanel.on { display: flex; flex-direction: column; overflow: hidden; }
+.info-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.actions.pinned { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.eyepiece canvas { border-radius: 50%; display: block; background: #000; flex-shrink: 0; }
+.ep-see { font-weight: 600; margin: 8px 0 4px; }
+.visibility.warn { background: rgba(240,168,58,.12); }
+
+/* ---------- card after STOP, wide Back button ---------- */
+.resume { position: fixed; bottom: 60px; left: calc((var(--left-w) - var(--right-w)) / 2 + 50%); transform: translateX(-50%); width: min(420px, calc(100vw - var(--left-w) - var(--right-w) - 150px)); min-width: 230px; display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 16px; z-index: 5; }
+.resume .big { flex: 1; min-height: 56px; }
+.backbtn { position: fixed; right: calc(var(--right-w) + 18px); bottom: 14px; z-index: 4; height: 52px; padding: 0 16px; border-radius: 12px; font-size: 15px; font-weight: 700; background: var(--accent); color: #1a1200; }
+body:has(.backbtn) #mapctl { bottom: 76px; }
+
+/* ---------- alignment card head ---------- */
+.ac-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.ac-head .icon { width: 40px; height: 40px; }
+.ac-head .icon:disabled { opacity: .3; }
+/* keep the bottom cards clear of the wide Back button, and messages above the cards */
+body:has(.backbtn) :is(.resume, .movecard) { bottom: 80px; }
+body:has(.resume) .toast, body:has(.movecard) .toast { bottom: 172px; }

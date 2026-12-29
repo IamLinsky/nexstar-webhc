@@ -2,6 +2,9 @@
 // (every project on iamlinsky.github.io shares one origin).
 import type { Site } from '../astro/sky';
 import type { Sample } from '../astro/pointing';
+import { DEFAULT_EYEPIECES, type Eyepiece } from '../catalog/scope.svelte';
+
+export type SkyDark = 'city' | 'suburb' | 'country' | 'dark';
 
 const KEY = 'nexstar-webhc:settings';
 const ALIGN_KEY = 'nexstar-webhc:alignment';
@@ -13,6 +16,8 @@ export type Settings = {
   countdown: number; // seconds before an automatic move
   telescope: string; // TELESCOPES id
   eyepiece: number; // focal length in mm of the eyepiece that's in
+  eyepieces: Eyepiece[]; // the ones on hand (Setup can remove and add)
+  sky: SkyDark; // how dark the sky is (manual until a light-pollution source is chosen)
   showLines: boolean;
   showNames: boolean;
   trackMode: 'goto' | 'rate'; // rate = experimental variable-rate commands
@@ -26,6 +31,8 @@ export const DEFAULTS: Settings = {
   countdown: 3,
   telescope: 'nexstar102gt',
   eyepiece: 0, // 0 = not chosen yet: the widest eyepiece in the list is used
+  eyepieces: DEFAULT_EYEPIECES,
+  sky: 'suburb',
   showLines: true,
   showNames: true,
   trackMode: 'goto',

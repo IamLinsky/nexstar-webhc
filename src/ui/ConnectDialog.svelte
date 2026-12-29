@@ -19,7 +19,7 @@
       await mount.connectAux(port);
       app.say(`Both motors answered (AZM v${mount.versions.az}, ALT v${mount.versions.alt}).`);
       app.dialog = null;
-      if (!mount.model.stars.length) app.align = { step: 'home', stars: [], target: null, skipped: [] };
+      if (!mount.model.stars.length) app.align = { step: 'where', stars: [], target: null, skipped: [] };
     } catch (e) {
       const m = (e as Error).message || String(e);
       err = /No port selected|cancel/i.test(m) ? '' : m;
