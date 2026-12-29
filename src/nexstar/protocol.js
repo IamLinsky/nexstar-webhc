@@ -53,12 +53,24 @@ export const cmdName = (v) => nameOf(MC, v);
 export const hex2 = (b) => (b & 0xff).toString(16).padStart(2, '0').toUpperCase();
 export const hex = (bytes) => Array.from(bytes, hex2).join(' ');
 
-/** Parse "3b 04 0d 11 24 09 b1" / "3B0411..." into a byte array. */
+/**
+ * Parse "3b 04 0d 11 24 09 b1" / "3B0411..." into a byte array.
+ *
+ * Spaces and commas separate tokens, and a token never joins up with the next one. A token is hex
+ * digits, with or without 0x in front:
+ *   1 digit                   one byte ("1 2" is 01 02)
+ *   an even number of digits  one byte per pair ("3B04 0D" is 3B 04 0D)
+ * Anything else throws: 3, 5, 7... digits ("123" could be 01 23 or 12 03), or any other character.
+ * Blank text gives no bytes.
+ */
 export function parseHex(str) {
-  const clean = str.replace(/0x/gi, '').replace(/[^0-9a-f]/gi, '');
-  if (clean.length % 2) throw new Error('odd number of hex digits');
   const out = [];
-  for (let i = 0; i < clean.length; i += 2) out.push(parseInt(clean.slice(i, i + 2), 16));
+  for (const token of str.split(/[\s,]+/).filter(Boolean)) {
+    const digits = token.replace(/^0x/i, '');
+    if (!/^[0-9a-f]+$/i.test(digits)) throw new Error(`"${token}" is not hex`);
+    if (digits.length > 1 && digits.length % 2) throw new Error(`odd number of hex digits in "${token}"`);
+    for (let i = 0; i < digits.length; i += 2) out.push(parseInt(digits.slice(i, i + 2), 16));
+  }
   return out;
 }
 
@@ -86,6 +98,10 @@ export class FrameParser {
   }
   reset() {
     this.buf = [];
+  }
+  /** True while the start of a possible frame is held, waiting for the rest. */
+  get waiting() {
+    return this.buf.length > 0;
   }
   /** @returns {{frames: object[], junk: number[][], bad: number[][]}} */
   push(bytes) {
@@ -122,6 +138,21 @@ export class FrameParser {
       frames.push(decodeRaw(raw));
     }
     return { frames, junk, bad };
+  }
+  /**
+   * Give up on the held bytes: the rest of that frame isn't coming, so its 0x3B was noise (or the
+   * frame was cut off). Reports it as junk and looks for good frames behind it. There is no clock
+   * in here: the caller decides when the line has been silent for long enough.
+   * @returns the same as push()
+   */
+  flush() {
+    const all = { frames: [], junk: [], bad: [] };
+    while (this.waiting) {
+      all.junk.push(this.buf.splice(0, 1)); // held bytes always start with a 0x3B
+      const r = this.push([]);
+      for (const k of Object.keys(all)) all[k].push(...r[k]);
+    }
+    return all;
   }
 }
 

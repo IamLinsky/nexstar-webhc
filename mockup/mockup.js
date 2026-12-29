@@ -7,7 +7,7 @@ const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 
 // ---------------------------------------------------------------- mock site/time
 const SITE = { lat: 40.0, lon: -75.2 }; // Philadelphia-ish
-const WHEN = Date.UTC(2026, 11, 27, 2, 0, 0); // 26 Dec 2026 21:00 EST
+const WHEN = Date.UTC(2026, 11, 27, 3, 0, 0); // 26 Dec 2026 22:00 EST
 
 function lstDeg(ms, lon) {
   const d = ms / 86400000 + 2440587.5 - 2451545.0;
@@ -22,6 +22,10 @@ function radecToAltAz(raH, decD) {
   const x = Math.sin(dec) * Math.cos(lat) - Math.cos(dec) * Math.sin(lat) * Math.cos(ha);
   return { alt: alt * R2D, az: ((Math.atan2(y, x) * R2D) + 360) % 360 };
 }
+// Where something is, for the child ("35° up · SE") and for the "Grown-up details" expanders.
+const compassDir = (az) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(az / 45) % 8];
+const plainPos = (p) => `${Math.round(p.alt)}° up · ${compassDir(p.az)}`;
+const exactPos = (p) => `Altitude ${p.alt.toFixed(1)}° · Azimuth ${p.az.toFixed(1)}°`;
 
 // ---------------------------------------------------------------- mock data
 // Bright stars [name, RA h, Dec °, mag]
@@ -56,58 +60,60 @@ const LINES = [
 ];
 // Catalog shown in list/tiles. size in arcmin.
 const OBJECTS = [
-  { id: 'moon', name: 'The Moon', type: 'moon', icon: '🌔', ra: 8.0, dec: 21, mag: -11.9, size: 31, wow: 10,
-    fact: 'The Moon is about 384,000 km away. Look for craters along the line between light and dark — that\'s where shadows are longest!',
-    stats: { Distance: '384,400 km', Size: '3,474 km across', Phase: 'Waning gibbous (88%)' } },
-  { id: 'jupiter', name: 'Jupiter', type: 'planet', icon: '🟠', ra: 9.25, dec: 16.5, mag: -2.5, size: 0.75, wow: 9,
-    fact: 'Jupiter is so big that 1,300 Earths could fit inside! Look for 4 tiny dots in a line next to it — those are its biggest moons.',
-    stats: { Distance: '650 million km', Size: '11× Earth', Moons: '95 known' } },
-  { id: 'saturn', name: 'Saturn', type: 'planet', icon: '🪐', ra: 0.62, dec: 2.6, mag: 0.9, size: 0.3, wow: 10,
-    fact: 'Saturn\'s rings are made of billions of chunks of ice and rock. Saturn is so light it would float in a (very big) bathtub!',
-    stats: { Distance: '1.4 billion km', Size: '9× Earth', Rings: '280,000 km wide' } },
-  { id: 'uranus', name: 'Uranus', type: 'planet', icon: '🔵', ra: 3.85, dec: 20.4, mag: 5.6, size: 0.06, wow: 4,
+  { id: 'moon', name: 'The Moon', type: 'moon', icon: '🌖', ra: 9.45, dec: 15, mag: -11.7, size: 31, wow: 10,
+    fact: 'The Moon goes around the Earth, about 384,000 km away. Look for craters along the line between light and dark: that\'s where the shadows are longest!',
+    stats: { Distance: '384,400 km', Size: '3,474 km across', Phase: 'Waning gibbous (87%)' } },
+  { id: 'jupiter', name: 'Jupiter', type: 'planet', icon: '🟠', ra: 9.95, dec: 13.5, mag: -2.4, size: 0.75, wow: 9,
+    fact: 'Jupiter is the biggest planet: more than 1,000 Earths would fit inside! It has lots of moons. Up to four of them show as tiny dots in a line.',
+    stats: { Distance: '700 million km', Size: '11× Earth', Moons: 'lots' } },
+  { id: 'saturn', name: 'Saturn', type: 'planet', icon: '🪐', ra: 0.57, dec: 1.0, mag: 0.7, size: 0.3, wow: 10,
+    fact: 'Saturn\'s rings are made of countless pieces of ice, with a little rock. Saturn is so light for its size that it would float in water.',
+    stats: { Distance: '1.4 billion km', Size: '9× Earth', Rings: 'about 270,000 km wide' } },
+  { id: 'uranus', name: 'Uranus', type: 'planet', icon: '🔵', ra: 4.03, dec: 20.5, mag: 5.6, size: 0.06, wow: 4,
     fact: 'Uranus rolls around the Sun on its side. In the telescope it looks like a tiny blue-green dot.',
     stats: { Distance: '2.8 billion km', Size: '4× Earth', Year: '84 Earth years' } },
-  { id: 'venus', name: 'Venus', type: 'planet', icon: '⚪', ra: 14.8, dec: -12, mag: -4.3, size: 0.4, wow: 7,
+  { id: 'venus', name: 'Venus', type: 'planet', icon: '⚪', ra: 15.15, dec: -14.2, mag: -4.6, size: 0.4, wow: 7,
     fact: 'Venus is the hottest planet — hotter than an oven. It shows phases like the Moon.',
-    stats: { Distance: '160 million km', Size: 'about Earth', Rises: '4:40 AM' } },
+    stats: { Distance: '92 million km', Size: 'about Earth', Rises: '3:33 AM' } },
   { id: 'm42', lp: 0.35, name: 'Orion Nebula', type: 'nebula', icon: '☁️', ra: 5.588, dec: -5.39, mag: 4.0, size: 65, cat: 'M42', con: 'Orion', wow: 9,
     fact: 'A giant cloud of gas where new stars are being born right now! The light you see left it about 1,300 years ago.',
     stats: { Distance: '1,344 light years', Size: '24 light years', Brightness: 'easy' } },
   { id: 'm45', lp: 0.15, name: 'Pleiades', type: 'cluster', icon: '✨', ra: 3.79, dec: 24.1, mag: 1.6, size: 110, cat: 'M45', con: 'Taurus', wow: 9,
-    fact: 'Also called the Seven Sisters. These young blue stars were born together about 100 million years ago — after the dinosaurs appeared!',
+    fact: 'Also called the Seven Sisters. These blue stars were born together, and they are young for stars: they were born when dinosaurs were alive.',
     stats: { Distance: '444 light years', Stars: 'over 1,000', Brightness: 'very easy' } },
   { id: 'm31', lp: 0.75, name: 'Andromeda Galaxy', type: 'galaxy', icon: '🌀', ra: 0.712, dec: 41.27, mag: 3.4, size: 178, cat: 'M31', con: 'Andromeda', wow: 8,
-    fact: 'The farthest thing you can see with just your eyes! It\'s a whole galaxy of a trillion stars, 2.5 million light years away.',
+    fact: 'A whole galaxy, with about a trillion stars, 2.5 million light years away. Where the sky is really dark, it is the farthest thing most people can see with just their eyes.',
     stats: { Distance: '2.5 million ly', Stars: '~1 trillion', Brightness: 'easy (fuzzy)' } },
   { id: 'm44', lp: 0.3, name: 'Beehive Cluster', type: 'cluster', icon: '🐝', ra: 8.67, dec: 19.67, mag: 3.7, size: 95, cat: 'M44', con: 'Cancer', wow: 6,
     fact: 'A swarm of stars that looks like bees around a hive. Ancient people saw it as a little cloud.',
-    stats: { Distance: '577 light years', Stars: '~1,000', Brightness: 'easy' } },
+    stats: { Distance: 'about 600 light years', Stars: '~1,000', Brightness: 'easy' } },
   { id: 'dbl', lp: 0.3, name: 'Double Cluster', type: 'cluster', icon: '👯', ra: 2.33, dec: 57.13, mag: 3.7, size: 60, cat: 'NGC 869/884', con: 'Perseus', wow: 7,
-    fact: 'Two star clusters side by side, like twin sparkly treasure piles.',
+    fact: 'Two star clusters side by side, each with hundreds of stars.',
     stats: { Distance: '7,500 light years', Stars: 'hundreds', Brightness: 'easy' } },
   { id: 'm35', lp: 0.45, name: 'M35', type: 'cluster', icon: '✨', ra: 6.15, dec: 24.33, mag: 5.1, size: 28, cat: 'M35', con: 'Gemini', wow: 5,
-    fact: 'A rich cluster at the feet of the Gemini twins.', stats: { Distance: '2,800 ly', Stars: '~400' } },
+    fact: 'A rich cluster of stars near the feet of the Gemini twins.', stats: { Distance: '2,800 ly', Stars: '~400' } },
   { id: 'm1', lp: 0.95, name: 'Crab Nebula', type: 'nebula', icon: '🦀', ra: 5.575, dec: 22.01, mag: 8.4, size: 6, cat: 'M1', con: 'Taurus', wow: 3,
-    fact: 'The leftovers of a star that exploded in the year 1054. Faint — a challenge!', stats: { Distance: '6,500 ly', Brightness: 'hard' } },
+    fact: 'What is left of a star that exploded. People saw the explosion in the year 1054, even in daylight. Faint and hard to see.', stats: { Distance: '6,500 ly', Brightness: 'hard' } },
   { id: 'm81', lp: 0.9, name: 'Bode\'s Galaxy', type: 'galaxy', icon: '🌀', ra: 9.93, dec: 69.07, mag: 6.9, size: 26, cat: 'M81', con: 'Ursa Major', wow: 4,
     fact: 'A spiral galaxy near the Big Dipper, 12 million light years away.', stats: { Distance: '12 million ly', Brightness: 'medium' } },
   { id: 'sirius', name: 'Sirius', type: 'star', icon: '⭐', ra: 6.752, dec: -16.716, mag: -1.46, size: 0, wow: 7,
     fact: 'The brightest star in the night sky! It twinkles in many colours when it\'s low.', stats: { Distance: '8.6 light years', Size: '1.7× Sun' } },
   { id: 'betelgeuse', name: 'Betelgeuse', type: 'star', icon: '🔴', ra: 5.919, dec: 7.407, mag: 0.5, size: 0, wow: 6,
-    fact: 'A red supergiant. If it replaced our Sun it would swallow Mars! One day it will explode.', stats: { Distance: '550 light years', Size: '~700× Sun' } },
+    fact: 'A red supergiant: a huge, old, orange-red star, hundreds of times wider than the Sun. It is about 550 light years away.', stats: { Distance: 'about 550 light years', Size: 'hundreds of Suns wide' } },
   { id: 'capella', name: 'Capella', type: 'star', icon: '🟡', ra: 5.278, dec: 45.998, mag: 0.08, size: 0, wow: 4,
-    fact: 'Actually four stars pretending to be one!', stats: { Distance: '43 light years' } },
+    fact: 'It looks like one star, but it is really four: two big ones very close together, and two small, faint ones farther out.', stats: { Distance: '43 light years' } },
   { id: 'rigel', name: 'Rigel', type: 'star', icon: '🔷', ra: 5.242, dec: -8.202, mag: 0.13, size: 0, wow: 4,
-    fact: 'A blue supergiant at Orion\'s knee, 120,000 times brighter than the Sun.', stats: { Distance: '860 light years' } },
+    fact: 'A giant blue-white star that marks Orion\'s foot. It shines tens of thousands of times brighter than the Sun, but it is very far away.', stats: { Distance: '860 light years' } },
   { id: 'polaris', name: 'Polaris', type: 'star', icon: '🧭', ra: 2.53, dec: 89.264, mag: 1.98, size: 0, wow: 5,
-    fact: 'The North Star. It barely moves all night because Earth\'s axis points right at it.', stats: { Distance: '430 light years' } },
+    fact: 'The North Star. It hardly moves all night, because it is almost straight above the Earth\'s North Pole.', stats: { Distance: '430 light years' } },
   { id: 'vega', name: 'Vega', type: 'star', icon: '💎', ra: 18.616, dec: 38.78, mag: 0.03, size: 0, wow: 3,
-    fact: 'In 12,000 years Vega will be the North Star!', stats: { Distance: '25 light years' } },
+    fact: 'The Earth wobbles very slowly, like a spinning top. In about 12,000 years, Vega will take a turn as the North Star!', stats: { Distance: '25 light years', Rises: '3:20 AM' } },
   { id: 'mizar', name: 'Mizar & Alcor', type: 'star', icon: '👀', ra: 13.399, dec: 54.93, mag: 2.2, size: 12, wow: 4,
-    fact: 'A famous double star in the Big Dipper\'s handle — an old eyesight test.', stats: { Distance: '83 light years' } },
+    fact: 'A famous pair in the Big Dipper\'s handle. Long ago, people tested their eyes by trying to see both stars.', stats: { Distance: '83 light years' } },
 ];
 for (const o of OBJECTS) Object.assign(o, radecToAltAz(o.ra, o.dec));
+// More than a dot in the telescope, so worth a tile. Of the stars, only the double Mizar & Alcor.
+for (const o of OBJECTS) o.moreThanDot = o.type !== 'star' || o.id === 'mizar';
 for (const o of OBJECTS) o.lp ??= 0; // 0 = not affected by city lights / moonlight (Moon, planets, stars)
 const STAR_POS = Object.fromEntries(STARS.map(([n, ra, dec, mag]) => [n, { n, mag, ...radecToAltAz(ra, dec) }]));
 // faint filler stars (deterministic)
@@ -116,24 +122,32 @@ const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const FILL = Array.from({ length: 1400 }, () => ({ az: rnd() * 360, alt: Math.asin(rnd() * 2 - 1) * R2D, mag: 3.5 + rnd() * 2.8 }));
 
 // ---------------------------------------------------------------- optics (mock)
-const SCOPE = { focal: 660, aperture: 102 };
+const SCOPE = { focal: 1000, aperture: 102 };
 // Eyepieces on hand: H12.5 mm Huygens (came with the scope, AFOV assumed ~40°) and SVBONY SV135 7–21 mm zoom (60° at 7 mm → 40° at 21 mm)
 const H_FL = 12.5;
 const afovFor = (f) => (f === H_FL ? 40 : 40 + ((21 - f) / 14) * 20);
 const MAX_USEFUL_MAG = 204; // ~2× aperture in mm
+// Only names a focal length from the 👁️ menu: a zoom click-stop while the zoom is kept, else the eyepiece
+// that's left. null when no eyepieces are kept.
 function eyepieceFor(o) {
+  const choices = epChoices();
+  if (!choices.length) return null;
+  const zoom = choices.some((c) => c.zoom);
+  const stops = choices.filter((c) => c.zoom === zoom).map((c) => c.f);
   const maxMag = SCOPE.aperture * 2;
-  if (o.type === 'star' && o.size === 0) return { f: 21, why: 'Stars are tiny points at any power. Start wide to find it, then zoom in.' };
-  if (o.type === 'planet') return { f: 7, why: o.id === 'saturn' ? 'Small and bright: zoom all the way in to 7 mm to see the rings.' : 'Small and bright: zoom all the way in to 7 mm.' };
-  // aim for object ≈ 55% of the true field
-  const needDeg = (o.size / 60) / 0.55;
-  let f = Math.max(7, Math.min(21, Math.round(needDeg * SCOPE.focal / afovFor(14))));
-  const tf = afovFor(f) / (SCOPE.focal / f);
-  const fits = o.size / 60 <= tf;
+  if (o.type === 'star' && o.size === 0) return { f: stops.at(-1), zoom, why: `Stars are tiny points at any power.${zoom ? ' Start wide to find it, then zoom in.' : ''}` };
+  if (o.type === 'planet' && !zoom) return { f: stops[0], zoom, why: 'Small and bright: it will look like a tiny disc.' };
+  if (o.type === 'planet') return { f: stops[0], zoom, why: `Small and bright: zoom all the way in to ${stops[0]} mm${o.id === 'saturn' ? ' to see the rings' : ''}.` };
+  // of the stops where the whole object fits, take the one it fills closest to 55%; if none, the widest
+  const fill = (f) => (o.size / 60) / epNumbers(f).tfov;
+  const fitting = stops.filter((f) => fill(f) <= 1);
+  const fits = fitting.length > 0;
+  const f = fits ? fitting.reduce((a, b) => (Math.abs(fill(b) - 0.55) < Math.abs(fill(a) - 0.55) ? b : a)) : stops.at(-1);
   void maxMag;
-  return { f, why: fits ? 'The whole thing fits in the view.' : 'Too big to fit — use the widest setting and sweep around.' };
+  return { f, zoom, why: fits ? `The whole thing fits at ${f} mm.` : `Too big to fit, even at ${f} mm: look around to see more.` };
 }
 function epNumbers(f) {
+  if (!f) return { mag: 0, tfov: 1 }; // no eyepiece in the list
   const mag = SCOPE.focal / f;
   return { mag, tfov: afovFor(f) / mag };
 }
@@ -144,8 +158,16 @@ const EYEPIECES = [
 ];
 // menu entries, sorted by focal length; only eyepieces kept in the *saved* settings
 const epChoices = () => EYEPIECES.filter((e) => savedSettings[e.setting] !== 'off')
-  .flatMap((e) => e.stops.map((f) => ({ f, type: e.type }))).sort((a, b) => a.f - b.f);
-const epName = (f) => `${f} mm`;
+  .flatMap((e) => e.stops.map((f) => ({ f, type: e.type, zoom: e.stops.length > 1 }))).sort((a, b) => a.f - b.f);
+// the one that shows the most sky; undefined when none is kept in Setup
+const wideEyepiece = () => epChoices().at(-1);
+// Setup's numbers come from the same place, so they can't go stale
+$('scopeLine').textContent = `${SCOPE.aperture} mm lens · ${SCOPE.focal} mm focal length · f/${(SCOPE.focal / SCOPE.aperture).toFixed(1)}`;
+for (const e of EYEPIECES) {
+  const powers = [...new Set([e.stops.at(-1), e.stops[0]])].map((f) => Math.round(epNumbers(f).mag));
+  document.querySelector(`[data-setting="${e.setting}"]`).closest('.ep-item').querySelector('.ep-power').textContent = `${powers.join('–')}×`;
+}
+const epName = (f) => (f ? `${f} mm` : 'No eyepiece');
 
 // ---------------------------------------------------------------- sky conditions (mock)
 // Real app: light pollution from a light-pollution atlas at the saved location (overridable in Setup),
@@ -158,7 +180,7 @@ const SKY_LEVELS = {
 };
 let skySetting = 'auto';
 const skyLevel = () => SKY_LEVELS[skySetting === 'auto' ? 'city' : skySetting];
-const MOON = { illum: 0.88 };
+const MOON = { illum: 0.87, limb: 160 }; // limb: where the lit edge faces, degrees counter-clockwise from straight up
 const angSep = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(vec(a.az, a.alt), vec(b.az, b.alt))))) * R2D;
 function seeing(o) {
   const moon = OBJECTS.find((x) => x.id === 'moon');
@@ -173,19 +195,23 @@ function seeing(o) {
   return { score, loss, why };
 }
 
+const tooFaint = (o) => seeing(o).loss > 0.6;
+
 // ---------------------------------------------------------------- view state
+const START_FOV = 60;
 const state = {
-  az: 165, alt: 30, fov: 60, // map center & field (deg)
+  az: 165, alt: 30, fov: START_FOV, // map center & field (deg)
   follow: 'scope',
   scope: { az: 0, alt: 0 },
   sel: OBJECTS.find((o) => o.id === 'm42'),
-  tracking: true,
+  tracking: null, // the object being followed, or null
   showLines: true,
-  ep: { f: 21 },
+  showNames: true,
+  ep: { f: null }, // set at start to the widest eyepiece in the list
   slewing: null,
 };
 state.scope = { az: state.sel.az, alt: state.sel.alt };
-state.ep = { f: 21 }; // what is actually in the telescope; the user changes it from the 👁️ menu
+state.tracking = state.sel; // the page opens already tracking it
 
 // ---------------------------------------------------------------- projection
 const canvas = $('sky');
@@ -210,11 +236,12 @@ function updateBasis() {
   r = norm(r);
   const u = cross(r, f);
   // centre the projection in the area not covered by the side panels / toolbar
-  const lp = $('left'), rp = $('right'), tb = $('toolbar');
+  const lp = $('left'), rp = $('right'), tb = $('toolbar'), ac = $('alignCard');
   const side = (el) => el.offsetWidth > 0 && el.offsetWidth < W * 0.6; // docked at a side (not hidden, not bottom sheet)
-  const lx = side(lp) ? lp.getBoundingClientRect().right : 0;
+  const drawer = $('btnFind').offsetWidth > 0; // the list opens over the map, so the map doesn't make room for it
+  const lx = side(ac) ? ac.getBoundingClientRect().right : side(lp) && !drawer ? lp.getBoundingClientRect().right : 0;
   const rx = side(rp) ? rp.getBoundingClientRect().left : W;
-  const ty = tb.getBoundingClientRect().bottom;
+  const ty = (ac.offsetWidth && !side(ac) ? ac : tb).getBoundingClientRect().bottom;
   const by = side(rp) || rp.offsetWidth === 0 ? H : rp.getBoundingClientRect().top;
   CX = (lx + rx) / 2; CY = (ty + by) / 2;
   updateBasis.view = { lx, rx, ty, by };
@@ -248,6 +275,33 @@ const C = {
   sky0: '#0b1430', sky1: '#03050c', ground: '#0d130d', horizon: '#3d6b3d', line: 'rgba(110,150,255,0.35)',
   label: 'rgba(200,210,240,0.8)', accent: '#ffb547', scope: '#ff5d5d', fov: '#ffb547', grid: 'rgba(255,255,255,0.07)',
 };
+const PLANET_COLOR = { jupiter: '#f2c38b', saturn: '#e8d49a', uranus: '#8fe0dc', venus: '#fff6dc' };
+// A ball lit from one side, with "up" turned towards the light. Leaves that turned frame in place for paint().
+function drawLit(c, x, y, r, illum, color, paint) {
+  c.save(); c.translate(x, y); c.rotate(-MOON.limb * D2R);
+  c.fillStyle = '#191b22'; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); // the dark part, only just visible
+  c.beginPath(); c.arc(0, 0, r, Math.PI, 0); c.ellipse(0, 0, r, r * Math.abs(2 * illum - 1), 0, 0, Math.PI, illum < 0.5);
+  c.fillStyle = color; c.fill();
+  if (paint) { c.clip(); paint(); }
+  c.restore();
+}
+// Dark patches and a few craters [x, y, radius], as parts of the Moon's radius: roughly the real ones, seen
+// with the lit edge at the top. The craters sit near the shadow, where they show best.
+const MOON_SEAS = [[0.5, -0.25, 0.3], [0.45, 0.3, 0.18], [0.12, 0.45, 0.22], [0.15, -0.65, 0.27], [-0.1, 0.68, 0.14], [-0.4, -0.6, 0.1], [-0.3, -0.25, 0.2]];
+const MOON_CRATERS = [[-0.68, -0.15, 0.08], [0.17, -0.33, 0.06], [-0.35, 0.42, 0.08], [-0.6, 0.25, 0.09], [0.68, 0.2, 0.06], [-0.15, 0.15, 0.06]];
+function drawMoon(c, x, y, r) {
+  drawLit(c, x, y, r, MOON.illum, '#efe7c6', () => {
+    c.fillStyle = 'rgba(110,108,105,0.45)';
+    c.beginPath(); // one shape, so that patches that touch don't show as rings
+    for (const [a, b, s] of MOON_SEAS) { c.moveTo((a + s) * r, b * r); c.arc(a * r, b * r, s * r, 0, 2 * Math.PI); }
+    c.fill();
+    if (r < 20) return; // too small on the map for craters
+    for (const [a, b, s] of MOON_CRATERS) {
+      c.fillStyle = '#fffbe8'; c.beginPath(); c.arc(a * r, b * r, s * r, 0, 7); c.fill();
+      c.fillStyle = 'rgba(70,66,60,0.75)'; c.beginPath(); c.arc(a * r, (b - s * 0.3) * r, s * r * 0.7, 0, 7); c.fill();
+    }
+  });
+}
 function draw() {
   if (!W) return;
   updateBasis();
@@ -280,7 +334,7 @@ function draw() {
     const p = project(s.az, s.alt); if (!p) continue;
     ctx.fillStyle = '#fff';
     ctx.beginPath(); ctx.arc(p[0], p[1], starR(s.mag), 0, 7); ctx.fill();
-    if (s.mag < 1.7 || state.fov < 30) { ctx.fillStyle = C.label; ctx.fillText(s.n, p[0] + 6, p[1] - 4); }
+    if (state.showNames && (s.mag < 1.7 || state.fov < 30)) { ctx.fillStyle = C.label; ctx.fillText(s.n, p[0] + 6, p[1] - 4); }
   }
   // catalog objects (non-star)
   for (const o of OBJECTS) {
@@ -288,12 +342,11 @@ function draw() {
     const p = project(o.az, o.alt); if (!p) continue;
     const r = Math.max(7, (o.size / 60) * pxPerDeg() / 2);
     if (o.type === 'moon') {
-      ctx.fillStyle = '#f3eccd'; ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(9, r), 0, 7); ctx.fill();
-      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(p[0] + Math.max(9, r) * 0.7, p[1], Math.max(9, r), -1.2, 1.2); ctx.fill();
+      drawMoon(ctx, p[0], p[1], Math.max(9, r));
     } else if (o.type === 'planet') {
-      ctx.fillStyle = o.id === 'jupiter' ? '#f2c38b' : o.id === 'saturn' ? '#e8d49a' : '#9fd8e8';
+      ctx.fillStyle = PLANET_COLOR[o.id];
       ctx.beginPath(); ctx.arc(p[0], p[1], 4.5, 0, 7); ctx.fill();
-      if (o.id === 'saturn') { ctx.strokeStyle = '#e8d49a'; ctx.beginPath(); ctx.ellipse(p[0], p[1], 9, 3, -0.3, 0, 7); ctx.stroke(); }
+      if (o.id === 'saturn') { ctx.strokeStyle = PLANET_COLOR.saturn; ctx.beginPath(); ctx.ellipse(p[0], p[1], 10, 1.5, 0.7, 0, 7); ctx.stroke(); }
     } else {
       ctx.strokeStyle = o.type === 'galaxy' ? '#c9a0ff' : o.type === 'nebula' ? '#7fe0c0' : '#9fc3ff';
       ctx.setLineDash(o.type === 'cluster' ? [3, 3] : []);
@@ -301,7 +354,7 @@ function draw() {
       if (o.type === 'galaxy') ctx.ellipse(p[0], p[1], r, r * 0.4, 0.6, 0, 7); else ctx.arc(p[0], p[1], r, 0, 7);
       ctx.stroke(); ctx.setLineDash([]);
     }
-    ctx.fillStyle = C.accent; ctx.fillText(o.name, p[0] + 10, p[1] + 14);
+    if (state.showNames) { ctx.fillStyle = C.accent; ctx.fillText(o.name, p[0] + 10, p[1] + 14); }
   }
 
   // ground + horizon (drawn after sky objects so it hides what is below)
@@ -320,9 +373,10 @@ function draw() {
   }
   ctx.stroke(); ctx.lineWidth = 1;
   // min-altitude dashed line
+  const limit = minAlt();
   ctx.strokeStyle = 'rgba(240,168,58,0.35)'; ctx.setLineDash([6, 6]); ctx.beginPath(); started = false;
   for (let az = 0; az <= 360; az += 2) {
-    const p = project(az, 10);
+    const p = project(az, limit);
     if (!p) { started = false; continue; }
     if (!started) { ctx.moveTo(...p); started = true; } else ctx.lineTo(...p);
   }
@@ -345,14 +399,30 @@ function draw() {
       ctx.lineWidth = 1;
     }
   }
+  // alignment targets, while the alignment card is open: a bold cyan diamond around each usable one (no other
+  // map symbol is a diamond or this colour), with a dark edge so it stands out on stars and lines; the chosen
+  // one is bigger and has a filled tint
+  if (alignOpen() && ALIGN_STEPS[align.step]?.card) {
+    for (const { o } of alignChoices().filter((c) => c.ok)) {
+      const p = project(o.az, o.alt); if (!p) continue;
+      const on = o === align.target, d = on ? 26 : 19;
+      const path = () => { ctx.beginPath(); ctx.moveTo(p[0], p[1] - d); ctx.lineTo(p[0] + d, p[1]); ctx.lineTo(p[0], p[1] + d); ctx.lineTo(p[0] - d, p[1]); ctx.closePath(); };
+      if (on) { path(); ctx.fillStyle = 'rgba(40,230,255,0.16)'; ctx.fill(); }
+      path(); ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = on ? 7 : 5.5; ctx.stroke();
+      path(); ctx.strokeStyle = on ? '#3fe9ff' : 'rgba(63,233,255,0.85)'; ctx.lineWidth = on ? 4 : 2.5; ctx.stroke();
+    }
+    ctx.lineWidth = 1;
+  }
   // map-centre eyepiece circle (gray) when the map has been moved away from the telescope
   const { tfov } = epNumbers(state.ep.f);
   const rFov = Math.max(6, (tfov / 2) * pxPerDeg());
   const off = offTarget();
   if (off) {
-    ctx.strokeStyle = 'rgba(200,205,220,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
-    ctx.beginPath(); ctx.arc(CX, CY, rFov, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-    ctx.beginPath(); ctx.moveTo(CX - 5, CY); ctx.lineTo(CX + 5, CY); ctx.moveTo(CX, CY - 5); ctx.lineTo(CX, CY + 5); ctx.stroke();
+    // Only a dashed ring and a dot. Never a cross: inside a small ring its arms join the dashes into a swastika.
+    const dashes = Math.max(12, Math.round((rFov * 2 * Math.PI) / 9)), step = (rFov * 2 * Math.PI) / dashes;
+    ctx.strokeStyle = ctx.fillStyle = 'rgba(200,205,220,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([step * 0.55, step * 0.45]);
+    ctx.beginPath(); ctx.arc(CX, CY, rFov, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(CX, CY, 1.8, 0, 7); ctx.fill();
     ctx.lineWidth = 1;
   }
   // telescope reticle + eyepiece FoV circle (red) where the telescope is pointing
@@ -369,7 +439,7 @@ function draw() {
     ctx.moveTo(sp[0], sp[1] - r - 14); ctx.lineTo(sp[0], sp[1] - r - 3); ctx.moveTo(sp[0], sp[1] + r + 3); ctx.lineTo(sp[0], sp[1] + r + 14);
     ctx.stroke(); ctx.lineWidth = 1;
     ctx.font = '11px Segoe UI, sans-serif'; ctx.fillStyle = C.scope;
-    ctx.fillText(`🔭 ${tfov.toFixed(1)}° view`, sp[0] + r + 6, sp[1] - r - 2);
+    ctx.fillText(`🔭 ${tfov.toFixed(2)}° view`, sp[0] + r + 6, sp[1] - r - 2);
   }
   if (hidden) {
     // telescope is under the toolbar/panels or off screen: arrow on the edge of the visible map
@@ -387,18 +457,21 @@ function draw() {
     ctx.fillText(label, Math.max(V.lx + 4, Math.min(V.rx - lw - 4, ex - lw / 2 - c * (lw / 2 + 18))), ey - s * 24 + 4);
   }
   $('fovRead').textContent = `${state.fov < 10 ? state.fov.toFixed(1) : Math.round(state.fov)}°`;
-  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-  $('compassTxt').textContent = `Looking ${dirs[Math.round(state.az / 45) % 8]} · ${Math.round(state.alt)}° up`;
-  $('roAltAz').textContent = `Alt ${state.scope.alt.toFixed(1)}° · Az ${state.scope.az.toFixed(1)}°`;
+  $('compassTxt').textContent = `Looking ${compassDir(state.az)} · ${Math.round(state.alt)}° up`;
+  $('roPointing').textContent = plainPos(state.scope);
+  $('roExact').textContent = exactPos(state.scope);
 }
 
 // ---------------------------------------------------------------- map interaction
 const pointers = new Map();
 let pinchStart = null, dragMoved = false;
+const TAP_SLOP = 12; // px a press may wobble and still be a tap
+let multiTouch = false; // two fingers were down during this gesture, so it can't end as a tap
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
   dragMoved = false;
+  multiTouch = pointers.size > 1;
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     pinchStart = { d: Math.hypot(a.x - b.x, a.y - b.y), fov: state.fov };
@@ -406,15 +479,16 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointermove', (e) => {
   const prev = pointers.get(e.pointerId); if (!prev) return;
-  const cur = { x: e.clientX, y: e.clientY };
+  const cur = { ...prev, x: e.clientX, y: e.clientY };
   pointers.set(e.pointerId, cur);
   if (pointers.size === 2 && pinchStart) {
     const [a, b] = [...pointers.values()];
     setFov(pinchStart.fov * pinchStart.d / Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)));
+    cur.x0 = cur.x; cur.y0 = cur.y; // the finger that stays down after a pinch may wobble too
     return;
   }
   const dx = cur.x - prev.x, dy = cur.y - prev.y;
-  if (Math.abs(dx) + Math.abs(dy) > 1) dragMoved = true;
+  if (Math.hypot(cur.x - cur.x0, cur.y - cur.y0) >= TAP_SLOP) dragMoved = true;
   if (!dragMoved) return;
   stopFly();
   setFollow('free');
@@ -424,7 +498,7 @@ canvas.addEventListener('pointermove', (e) => {
   draw();
 });
 const endPtr = (e) => {
-  const wasTap = pointers.size === 1 && !dragMoved;
+  const wasTap = pointers.size === 1 && !dragMoved && !multiTouch;
   pointers.delete(e.pointerId); if (pointers.size < 2) pinchStart = null;
   if (wasTap && e.type === 'pointerup') pick(e.offsetX, e.offsetY);
 };
@@ -452,7 +526,7 @@ function flyTo(getTarget, { fov, ms = 900, then } = {}) {
 }
 const stopFly = () => { if (viewAnim) viewAnim.stop = true; viewAnim = null; };
 document.querySelectorAll('[data-zoom]').forEach((b) => b.onclick = () => setFov(state.fov * (b.dataset.zoom === 'in' ? 1 / 1.4 : 1.4)));
-$('btnCenterScope').onclick = () => setFollow('scope');
+$('btnCenterScope').onclick = () => setFollow('scope'); // keeps the zoom, like the Map follows switch
 
 function pick(x, y) {
   let best = null, bd = 28;
@@ -462,18 +536,22 @@ function pick(x, y) {
     if (d < bd) { bd = d; best = o; }
   }
   if (best) select(best);
-  else { const c = unproject(x, y); toast(`Empty sky at Alt ${c.alt.toFixed(1)}° Az ${c.az.toFixed(1)}° (real app: nearest catalog object)`); }
+  else {
+    const c = unproject(x, y);
+    toast(c.alt < 0 ? 'That\'s below the horizon.' : `Empty sky here: ${plainPos(c)} (real app: nearest catalog object)`);
+  }
 }
 
 // ---------------------------------------------------------------- follow modes
-function setFollow(mode, { instant = false } = {}) {
+function setFollow(mode, { instant = false, fov } = {}) {
   const was = state.follow;
   if (mode !== 'scope') stopFly();
   state.follow = mode;
   document.querySelectorAll('[data-follow]').forEach((b) => b.classList.toggle('on', b.dataset.follow === mode));
-  if (mode === 'scope' && was !== 'scope') {
+  $('mapctl').classList.toggle('away', mode !== 'scope');
+  if (mode === 'scope' && (was !== 'scope' || fov)) {
     if (instant) { state.az = state.scope.az; state.alt = state.scope.alt; draw(); }
-    else { state.follow = 'flying'; flyTo(() => state.scope, { then: () => { if (state.follow === 'flying') state.follow = 'scope'; } }); }
+    else { state.follow = 'flying'; flyTo(() => state.scope, { fov, then: () => { if (state.follow === 'flying') state.follow = 'scope'; } }); }
   }
   if (mode === 'free') draw();
   if (mode === 'device') toast('Real app: map follows the tablet/phone orientation (compass + tilt). Hold it up to the sky!');
@@ -483,16 +561,25 @@ document.querySelectorAll('[data-follow]').forEach((b) => b.onclick = () => setF
 // ---------------------------------------------------------------- left list
 const LABEL = { moon: 'Moon', planet: 'Planet', star: 'Star', cluster: 'Star cluster', nebula: 'Nebula', galaxy: 'Galaxy' };
 let filter = 'all';
+// "Lowest height" as saved in Setup
+const minAlt = () => Number(savedSettings['Lowest height']);
 function visibilityText(o) {
   if (o.alt < 0) return 'Below the horizon';
-  if (o.alt < 10) return 'Too low right now';
-  return `${Math.round(o.alt)}° up · ${['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(o.az / 45) % 8]}`;
+  if (o.alt < minAlt()) return 'Too low right now';
+  return plainPos(o);
 }
+// Magnitude in plain words, for objects without a hand-written Brightness. Lower is brighter:
+// below 2.5 it shows even in a city sky, below 4.5 in a suburban sky, below 7 in binoculars.
+const brightnessWord = (mag) => (mag < 2.5 ? 'very easy' : mag < 4.5 ? 'easy' : mag < 7 ? 'medium' : 'hard');
 function renderLeft() {
   const lv = skyLevel(), moon = OBJECTS.find((x) => x.id === 'moon');
-  $('skyCond').innerHTML = `${lv.icon} <b>${lv.name}</b> <span class="dim">(Bortle ${lv.bortle}${skySetting === 'auto' ? ', from location' : ''})</span> · 🌔 Moon ${Math.round(MOON.illum * 100)}% ${moon.alt > 0 ? '<span class="dim">and up</span>' : '<span class="dim">set</span>'}`;
-  const tiles = OBJECTS.filter((o) => o.alt > 20).map((o) => ({ o, ...seeing(o) }))
-    .filter((t) => t.score >= 3.5).sort((a, b) => b.score - a.score).slice(0, 8);
+  $('skyCond').innerHTML = `<b>${lv.name}</b> ${skySetting === 'auto' ? '<span class="dim">(from location)</span> ' : ''}· Moon ${Math.round(MOON.illum * 100)}% ${moon.alt > 0 ? '<span class="dim">and up</span>' : '<span class="dim">set</span>'}`;
+  // Everything above the lowest height (Setup) that shows well tonight and is more than a dot, best first.
+  // The Moon and bright planets always qualify while they are up.
+  const showpiece = (o) => ['moon', 'jupiter', 'saturn', 'venus'].includes(o.id);
+  const tiles = OBJECTS.filter((o) => o.alt >= minAlt()).map((o) => ({ o, ...seeing(o) }))
+    .filter((t) => showpiece(t.o) || (t.o.moreThanDot && t.score >= 3.5))
+    .sort((a, b) => b.score - a.score);
   $('highlights').innerHTML = tiles.map(({ o, why }) =>
     `<button class="tile ${state.sel === o ? 'sel' : ''}" data-id="${o.id}"><span class="ti">${o.icon}</span><span><div class="tn">${o.name}</div><div class="ta">${visibilityText(o)}</div>${why ? `<div class="tw">${why}</div>` : ''}</span></button>`).join('');
   const q = $('search').value.trim().toLowerCase();
@@ -500,14 +587,27 @@ function renderLeft() {
     .filter((o) => !q || (o.name + ' ' + (o.cat || '') + ' ' + (o.con || '')).toLowerCase().includes(q))
     .sort((a, b) => b.alt - a.alt);
   $('objlist').innerHTML = rows.map((o) => { const sg = seeing(o); return (
-    `<li data-id="${o.id}" class="${o.alt < 10 ? 'low' : ''} ${sg.loss > 0.6 ? 'faint' : ''} ${state.sel === o ? 'sel' : ''}"><span class="li-i">${o.icon}</span><span>${o.name}${o.cat && o.cat !== o.name ? ` <span class="dim">${o.cat}</span>` : ''}${sg.why && o.alt > 10 ? `<div class="tw">${sg.why}</div>` : ''}</span><span class="li-a">${o.alt < 0 ? 'set' : Math.round(o.alt) + '°'}</span></li>`); }).join('')
+    `<li data-id="${o.id}" class="${o.alt < 0 || o.alt < minAlt() ? 'low' : ''} ${tooFaint(o) ? 'faint' : ''} ${state.sel === o ? 'sel' : ''}"><span class="li-i">${o.icon}</span><span>${o.name}${o.cat && o.cat !== o.name ? ` <span class="dim">${o.cat}</span>` : ''}${sg.why && o.alt > 0 && o.alt >= minAlt() ? `<div class="tw">${sg.why}</div>` : ''}</span><span class="li-a">${o.alt < 0 ? 'set' : Math.round(o.alt) + '°'}</span></li>`); }).join('')
     + `<li class="dim" style="cursor:default">Real app: ~13,000 more from OpenNGC + online lookup</li>`;
   $('listCount').textContent = `${rows.length} shown`;
 }
 $('left').addEventListener('click', (e) => {
   const el = e.target.closest('[data-id]'); if (!el) return;
   select(OBJECTS.find((o) => o.id === el.dataset.id), { fly: true });
+  openLeft(false);
 });
+// Phones: the list is a drawer, opened by the Find button (which only shows there).
+function openLeft(open) {
+  if (open === document.body.classList.contains('left-open')) return;
+  document.body.classList.toggle('left-open', open);
+  $('btnFind').setAttribute('aria-expanded', open);
+  if (!open) $('search').blur(); // so Space means STOP again, not a space in the hidden search box
+}
+$('btnFind').onclick = () => openLeft(!document.body.classList.contains('left-open'));
+$('btnLeftClose').onclick = $('leftShade').onclick = () => openLeft(false);
+$('skyCond').addEventListener('click', () => openLeft(false)); // it opens Setup, which the drawer would hide
+$('search').addEventListener('input', () => { $('left').scrollTop = 0; });
+window.addEventListener('resize', () => { if (!$('btnFind').offsetWidth) openLeft(false); });
 $('search').addEventListener('input', renderLeft);
 $('skyCond').onclick = () => { showPanel('setup'); $('setSky').focus(); toast('Sky darkness is set in Setup. Automatic uses a light-pollution map for your location.'); };
 document.querySelectorAll('.fchip').forEach((b) => b.onclick = () => {
@@ -529,59 +629,114 @@ function renderInfo() {
   $('infoName').textContent = o.name;
   $('infoType').textContent = [LABEL[o.type], o.cat, o.con && `in ${o.con}`].filter(Boolean).join(' · ');
   $('infoFact').textContent = o.fact;
-  const stats = { ...o.stats, 'Height in sky': o.alt < 0 ? 'below horizon' : `${o.alt.toFixed(0)}°`, Brightness: o.stats.Brightness || `mag ${o.mag}` };
+  const stats = { ...o.stats, 'Height in sky': o.alt < 0 ? 'below horizon' : `${o.alt.toFixed(0)}°`, Brightness: tooFaint(o) ? 'too faint tonight' : o.stats.Brightness || brightnessWord(o.mag) };
   $('infoStats').innerHTML = Object.entries(stats).map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  const lv = skyLevel();
+  $('infoExact').innerHTML = `${exactPos(o)} · Magnitude ${o.mag} · ${lv.name}, Bortle ${lv.bortle}`;
   const vis = $('infoVis');
-  const reachable = o.alt >= 10;
-  vis.className = `visibility ${reachable ? '' : 'bad'}`;
+  const reachable = o.alt >= minAlt();
   const sg = seeing(o);
   vis.textContent = reachable
-    ? `${sg.loss > 0.6 ? '⚠' : '✅'} Up now: ${visibilityText(o)}. ${sg.why ? sg.why + '.' : 'Good time to look!'}`
-    : o.alt < 0 ? '🌍 Below the horizon right now. (Real app: "rises at 4:40 AM")' : '⬇ Too low — trees and houses are in the way. Wait for it to rise higher.';
+    ? `Up now: ${visibilityText(o)}.${sg.why ? ` ${sg.why}: it may be hard to see.` : ''}`
+    : o.alt < 0 ? `Below the horizon right now.${o.stats.Rises ? ` It rises at ${o.stats.Rises}.` : ''}` : `Too low right now (below the ${minAlt()}° limit in Setup).`;
+  vis.classList.toggle('warn', reachable && !!sg.why);
+  // a reason not to go stays next to the button, where it can't scroll away
+  $('goWhy').textContent = reachable ? '' : vis.textContent;
+  $('goWhy').classList.toggle('hidden', reachable);
+  vis.classList.toggle('hidden', !reachable);
   $('btnGoto').disabled = !reachable;
   renderEyepiece();
 }
+// One plain line under the picture, so that nobody expects a photograph.
+function expectation(o) {
+  if (tooFaint(o)) return 'So faint tonight that you may not see it at all.';
+  const part = epChoices().length && o.size / 60 > epNumbers(state.ep.f).tfov ? 'It is bigger than the view. You will see part of it: ' : '';
+  if (o.type === 'moon') return part ? `${part}dark patches and round craters.` : 'Big and bright, with dark patches and round craters.';
+  if (o.type === 'planet') return 'A small disc. Zoom in for detail.';
+  if (o.type === 'cluster') return part ? `${part}${o.size / 60 > 3 * epNumbers(state.ep.f).tfov ? 'a few' : 'many'} of its stars.` : 'Many stars close together.';
+  if (o.type === 'star') return o.size ? 'Two bright points, close together.' : 'A bright point. Stars look like points at any power.';
+  return part ? `${part}a faint grey smudge.` : 'A faint grey smudge.';
+}
+const PLANET_ZOOM = 8; // planets are drawn this much bigger: to scale, they would be about 4 pixels or less in so small a picture
+const PREVIEW = 140; // px across
+const planetR = (o, tfov) => Math.max(1.5, ((o.size / 60) * (PREVIEW / tfov) * PLANET_ZOOM) / 2); // never too small to see (Uranus)
+const planetTimes = (o, tfov) => Math.round((2 * planetR(o, tfov)) / ((o.size / 60) * (PREVIEW / tfov)));
 function renderEyepiece() {
   const o = state.sel;
   const rec = eyepieceFor(o);
-  const { mag, tfov } = epNumbers(rec.f);
-  $('epMain').innerHTML = `Zoom to <b>${rec.f} mm</b>`;
-  $('epSub').textContent = `${Math.round(mag)}× · ${tfov.toFixed(2)}° view. ${rec.why}`;
-  $('epYours').innerHTML = state.ep.f === rec.f ? '✅ That\'s what you have in.'
-    : `You have <b>${epName(state.ep.f)}</b> in. Change it in the <b>👁️</b> menu at the top.`;
-  // preview: simulated eyepiece view
-  const c = $('epCanvas').getContext('2d'), R = 60;
-  c.clearRect(0, 0, 120, 120);
+  document.querySelector('.eyepiece').classList.toggle('none', !rec);
+  if (!rec) {
+    $('epBest').textContent = 'Add an eyepiece in Setup to see what it will look like.';
+    return draw();
+  }
+  const { mag, tfov } = epNumbers(state.ep.f);
+  $('epMain').innerHTML = `With the <b>${epName(state.ep.f)}</b> eyepiece that is in the telescope now`;
+  $('epSub').textContent = `${Math.round(mag)}× · ${tfov.toFixed(2)}° view`;
+  $('epSee').textContent = expectation(o);
+  $('epScale').textContent = o.type === 'planet' ? `The planet is drawn ${planetTimes(o, tfov)} times bigger here, to show its shape.` : '';
+  $('epBest').innerHTML = `${state.ep.f === rec.f ? 'This is the best one for it.' : `Better: ${rec.zoom ? 'zoom to' : 'use'} <b>${rec.f} mm</b>, then pick it in the eyepiece menu.`} <span class="dim">${rec.why}</span>`;
+  drawPreview($('epCanvas'), o, tfov);
+  draw();
+}
+// The view in the eyepiece that is in, to scale (except planets), the way up it looks in the sky.
+// The drawing is PREVIEW units across, whatever size the canvas has on the page.
+function drawPreview(cv, o, tfov) {
+  const c = cv.getContext('2d'), R = PREVIEW / 2, px = (cv.clientWidth || PREVIEW) * DPR; // sharp on any screen
+  cv.width = cv.height = px;
+  c.scale(px / PREVIEW, px / PREVIEW);
   c.save(); c.beginPath(); c.arc(R, R, R, 0, 7); c.clip();
-  c.fillStyle = '#02030a'; c.fillRect(0, 0, 120, 120);
-  const pxDeg = 120 / tfov;
-  const sz = Math.max(2, (o.size / 60) * pxDeg);
+  c.fillStyle = '#02030a'; c.fillRect(0, 0, PREVIEW, PREVIEW);
+  const sz = (o.size / 60) * (PREVIEW / tfov);
+  const disc = (x, y, r, color) => { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
   seed = 99;
-  c.fillStyle = '#fff';
-  for (let i = 0; i < 25; i++) { c.globalAlpha = 0.3 + rnd() * 0.6; c.beginPath(); c.arc(rnd() * 120, rnd() * 120, 0.6 + rnd(), 0, 7); c.fill(); }
+  // background stars: none beside the bright Moon, few and dim beside a planet (they'd pass for its moons)
+  const planet = o.type === 'planet', count = o.type === 'moon' ? 0 : planet ? 8 : 25;
+  for (let i = 0; i < count; i++) { c.globalAlpha = planet ? 0.25 : 0.3 + rnd() * 0.5; disc(rnd() * PREVIEW, rnd() * PREVIEW, planet ? 0.5 : 0.5 + rnd() * 0.7, '#fff'); }
   c.globalAlpha = 1;
-  if (o.type === 'moon') { c.fillStyle = '#efe7c6'; c.beginPath(); c.arc(R, R, sz / 2, 0, 7); c.fill(); c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.arc(R + sz * 0.38, R, sz / 2, -1.3, 1.3); c.fill(); }
-  else if (o.type === 'planet') {
-    c.fillStyle = o.id === 'jupiter' ? '#f2c38b' : '#e8d49a'; c.beginPath(); c.arc(R, R, Math.max(2, sz / 2), 0, 7); c.fill();
-    if (o.id === 'saturn') { c.strokeStyle = '#e8d49a'; c.lineWidth = Math.max(1, sz / 10); c.beginPath(); c.ellipse(R, R, sz * 1.1, sz * 0.35, -0.3, 0, 7); c.stroke(); }
-    if (o.id === 'jupiter') { c.fillStyle = '#fff'; for (const dx of [-3.2, -1.6, 2.2, 4.5]) { c.beginPath(); c.arc(R + dx * sz, R, 1.1, 0, 7); c.fill(); } }
-  } else if (o.type === 'star') { c.fillStyle = '#fff'; c.beginPath(); c.arc(R, R, 2.6, 0, 7); c.fill(); if (o.id === 'mizar') { c.beginPath(); c.arc(R + sz * 0.9, R - sz * 0.3, 1.8, 0, 7); c.fill(); } }
-  else {
-    const grad = c.createRadialGradient(R, R, 0, R, R, sz / 2);
-    const col = o.type === 'galaxy' ? '220,200,255' : o.type === 'nebula' ? '170,240,220' : '200,220,255';
-    grad.addColorStop(0, `rgba(${col},${o.type === 'cluster' ? 0.15 : 0.55})`); grad.addColorStop(1, `rgba(${col},0)`);
-    c.fillStyle = grad;
-    c.beginPath(); if (o.type === 'galaxy') c.ellipse(R, R, sz / 2, sz / 5, 0.6, 0, 7); else c.arc(R, R, sz / 2, 0, 7); c.fill();
-    if (o.type === 'cluster') { c.fillStyle = '#dfe9ff'; for (let i = 0; i < 40; i++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * sz / 2; c.beginPath(); c.arc(R + Math.cos(a) * d, R + Math.sin(a) * d, 0.7 + rnd(), 0, 7); c.fill(); } }
+  if (o.type === 'moon') drawMoon(c, R, R, sz / 2);
+  else if (planet) {
+    const r = planetR(o, tfov);
+    c.translate(R, R);
+    if (o.id === 'venus') drawLit(c, 0, 0, r, 0.46, PLANET_COLOR.venus);
+    else disc(0, 0, r, PLANET_COLOR[o.id]);
+    if (o.id === 'saturn') {
+      // wider than the ball and nearly edge-on, with a dark gap on each side of the ball
+      c.rotate(0.7); c.strokeStyle = '#fff3cf'; c.lineWidth = Math.max(0.8, r * 0.3);
+      c.beginPath(); c.ellipse(0, 0, r * 2.1, r * 0.3, 0, 0, 7); c.stroke();
+    }
+    if (o.id === 'jupiter') { // this evening's moons in a line: distances in Jupiter widths, moved out so the enlarged planet doesn't cover them
+      c.rotate(-0.9);
+      for (const d of [-6.1, -1.2, 4.3, 4.9]) disc(d * sz + Math.sign(d) * r * 0.8, 0, 1, '#fff');
+    }
+  } else if (o.type === 'star') {
+    disc(R, R, 2.6, { betelgeuse: '#ffb27a', capella: '#ffe7a8' }[o.id] ?? '#eef3ff');
+    if (o.size) disc(R + sz * 0.9, R - sz * 0.4, 1.8, '#fff');
+  } else {
+    // as dim, and as small, as the sky score says: city light and moonlight drown the outer parts first
+    const left = 1 - seeing(o).loss;
+    if (o.type === 'cluster') {
+      for (let i = 0; i < 45; i++) {
+        const a = rnd() * 7, d = (Math.sqrt(rnd()) * sz) / 2, side = o.id === 'dbl' ? (i % 2 ? 0.27 : -0.27) * sz : 0; // two clumps
+        const k = side ? 0.4 : 1;
+        c.globalAlpha = 0.45 + 0.55 * left;
+        disc(R + side + Math.cos(a) * d * k, R + Math.sin(a) * d * k, 0.6 + rnd() * 1.2, '#dfe9ff');
+      }
+    } else {
+      const r = Math.max(3, (sz / 2) * left), a = Math.max(0.14, 0.75 * left ** 2);
+      c.translate(R, R);
+      if (o.type === 'galaxy') { c.rotate(0.6); c.scale(1, 0.4); }
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+      g.addColorStop(0, `rgba(205,210,215,${a})`); g.addColorStop(0.35, `rgba(205,210,215,${a * 0.45})`); g.addColorStop(1, 'rgba(205,210,215,0)');
+      disc(0, 0, r, g);
+    }
   }
   c.restore();
   c.strokeStyle = '#444'; c.lineWidth = 2; c.beginPath(); c.arc(R, R, R - 1, 0, 7); c.stroke();
-  draw();
 }
 // ---------------------------------------------------------------- toolbar eyepiece menu
 function renderEpButton() {
   $('epNow').textContent = epName(state.ep.f);
-  const rec = state.sel ? eyepieceFor(state.sel).f : null;
+  const rec = (state.sel && eyepieceFor(state.sel)?.f) ?? null;
   $('epTip').classList.toggle('hidden', rec === null || rec === state.ep.f);
 }
 function placeMenu(menu, btn) {
@@ -596,13 +751,13 @@ $('btnEp').onclick = (e) => {
   const menu = $('epMenu');
   if (!menu.classList.contains('hidden')) return closeMenus();
   closeMenus();
-  const rec = state.sel ? eyepieceFor(state.sel).f : null;
+  const rec = (state.sel && eyepieceFor(state.sel)?.f) ?? null;
   const choices = epChoices();
   menu.innerHTML = `<h4>Which eyepiece is in?</h4>` + (choices.length ? '' : '<div class="note">No eyepieces. Add one in Setup.</div>') + choices.map((c) => {
     const { mag, tfov } = epNumbers(c.f);
     return `<button data-f="${c.f}" class="${state.ep.f === c.f ? 'on' : ''}">
       <span><b>${c.f} mm</b> · ${c.type}<br><span class="dim small">${Math.round(mag)}× · ${tfov.toFixed(2)}° view</span></span>
-      ${c.f === rec ? `<span class="best">⭐ best for ${state.sel.name}</span>` : mag > MAX_USEFUL_MAG ? '<span class="warnt">⚠ blurry</span>' : ''}</button>`;
+      ${c.f === rec ? `<span class="best">⭐ best for ${state.sel.name}</span>` : mag > MAX_USEFUL_MAG ? '<span class="warnt">too much zoom</span>' : ''}</button>`;
   }).join('') + `<div class="note">This tells the app what is in the telescope, so the circle on the map shows what you will see.</div>`;
   placeMenu(menu, $('btnEp'));
 };
@@ -610,7 +765,7 @@ $('epMenu').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-f]'); if (!b) return;
   state.ep.f = Number(b.dataset.f);
   closeMenus(); renderEpButton(); renderEyepiece();
-  if (epNumbers(state.ep.f).mag > MAX_USEFUL_MAG) toast(`⚠ More than this telescope can show sharply (max ~${MAX_USEFUL_MAG}×): dim, blurry and shaky.`);
+  if (epNumbers(state.ep.f).mag > MAX_USEFUL_MAG) toast(`More than this telescope can show sharply (max ~${MAX_USEFUL_MAG}×): dim and blurry.`);
 });
 document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) closeMenus(); });
 
@@ -623,7 +778,9 @@ document.querySelectorAll('[data-panel]').forEach((b) => b.onclick = () => showP
 
 // ---------------------------------------------------------------- goto + countdown + e-stop
 let cdTimer = null;
-$('btnGoto').onclick = () => { if (state.follow === 'free' && offTarget()) setFollow('scope'); startCountdown(state.sel); };
+const goTo = (o) => { if (state.follow === 'free' && offTarget()) setFollow('scope'); startCountdown(o); };
+const goToSelected = () => goTo(state.sel);
+$('btnGoto').onclick = goToSelected;
 // a catalog object inside the eyepiece view around c, else "this spot"
 function targetAt(c) {
   const { tfov } = epNumbers(state.ep.f);
@@ -635,65 +792,96 @@ function trackSpot() {
   if (state.slewing) return;
   const t = targetAt(state.scope);
   setTracking(t);
-  toast(`📌 Tracking ${t.name}. It will stay in view as the sky turns.`);
+  toast(`Tracking ${t.name}.`);
 }
 // Point at the map centre: Free mode = where the map is; Telescope mode = where it already points (resume).
 function pointHere() {
   const c = { az: state.az, alt: state.alt };
   const { tfov } = epNumbers(state.ep.f);
   if (angSep(c, state.scope) < tfov / 2) return trackSpot(); // already there: just (re)start tracking
-  const minAlt = Number(document.querySelector('[data-setting="Lowest height"]').value) || 10;
-  if (c.alt < minAlt) return toast(`⬇ That spot is too low (below ${minAlt}°). Pick somewhere higher in the sky.`);
+  if (c.alt < minAlt()) return toast(`That spot is below the ${minAlt()}° limit.`);
   const target = targetAt(c);
   if (target.type !== 'spot') select(target);
   startCountdown(target);
 }
 $('btnTrackSpot').onclick = trackSpot;
+// "Countdown before moving" as saved in Setup ("5 s" → 5). Never skipped: anything unreadable counts from 3.
+const countdownSecs = () => { const n = parseInt(savedSettings.Countdown, 10); return n > 0 ? n : 3; };
+let cdTarget = null; // what the countdown on screen is for
 function startCountdown(o) {
-  let n = 3;
+  offerResume(null);
+  cdTarget = o;
+  let n = countdownSecs();
   $('cdTarget').textContent = o.name; $('cdNum').textContent = n;
   $('countdown').classList.remove('hidden');
   clearInterval(cdTimer);
   cdTimer = setInterval(() => {
     n--;
     if (n > 0) { $('cdNum').textContent = n; return; }
-    clearInterval(cdTimer); $('countdown').classList.add('hidden');
+    cancelCountdown();
     slewTo(o);
   }, 1000);
 }
-function cancelCountdown(msg) { clearInterval(cdTimer); $('countdown').classList.add('hidden'); if (msg) toast(msg); }
-$('cdCancel').onclick = () => cancelCountdown('Go-to cancelled.');
-$('cdStop').onclick = () => estop();
+function cancelCountdown(msg) { clearInterval(cdTimer); cdTarget = null; $('countdown').classList.add('hidden'); if (msg) toast(msg); }
+$('cdCancel').onclick = () => { cancelCountdown('Go-to cancelled.'); };
+// End the go-to in progress. Each slew animates on its own, so clearing state.slewing isn't enough.
+function cancelSlew() {
+  if (state.slewing) state.slewing.cancel = true;
+  state.slewing = null;
+  showMove(null);
+}
+// The card with the rocket. s: the go-to in progress, or null.
+function showMove(s, done = 0) {
+  $('moveCard').classList.toggle('hidden', !s);
+  document.body.classList.toggle('moving', !!s);
+  if (!s) return;
+  $('mvTo').textContent = `Moving to ${s.to.name}`;
+  $('mvSecs').textContent = `${Math.ceil((1 - done) * s.secs)} s`;
+  $('moveCard').style.setProperty('--done', `${done * 100}%`);
+}
+// The mount's two go-to speeds, in degrees per second (docs/aux-protocol.md; both measured on the sideways axis only).
+const SLEW_FAST = 2.7; // a fast go-to: 40° in 15 s
+const SLEW_SLOW = 0.49; // a slow go-to: 10° in 20.5 s
+// A go-to moves in a straight line: the axis with further to go runs at full speed, the other at the
+// matching lower speed, so both start and finish together. (The real mount needs variable-rate commands
+// for this; its fixed GOTO_FAST would run both axes at the same speed, a 45° dog-leg. See the plan, §5.3.)
 function slewTo(o) {
-  setTracking(null);
-  $('roMotors').textContent = 'slewing…';
+  cancelSlew(); // a new go-to replaces the one in progress…
+  releaseStick(); // …and takes over from the stick
   const from = { ...state.scope };
-  let daz = ((o.az - from.az + 540) % 360) - 180;
+  const daz = ((o.az - from.az + 540) % 360) - 180;
   const dalt = o.alt - from.alt;
-  const dist = Math.hypot(daz, dalt), dur = Math.max(800, dist / 25 * 1000); // mock: 25°/s (real GT ~3-4°/s)
+  const secs = Math.max(Math.abs(daz), Math.abs(dalt)) / SLEW_FAST + 1; // + speeding up and slowing down
+  const dur = Math.max(800, secs * 1000);
   const t0 = performance.now();
-  state.slewing = { cancel: false };
+  state.slewing = { cancel: false, to: o, secs: dur / 1000 };
   const s = state.slewing;
   setTracking(null); $('trackName').textContent = o.name; $('roMotors').textContent = 'slewing…';
   (function step(t) {
     if (s.cancel) return;
-    const k = Math.min(1, (t - t0) / dur), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+    // t can be a little before t0 in the first frame
+    const k = Math.max(0, Math.min(1, (t - t0) / dur));
+    const e = k < 1 ? k * k * (3 - 2 * k) : 1; // gentle start and stop; both axes share it, so the path is straight
     state.scope = { az: (from.az + daz * e + 360) % 360, alt: from.alt + dalt * e };
+    showMove(s, k);
     if (state.follow === 'scope') { state.az = state.scope.az; state.alt = state.scope.alt; }
     draw();
     if (k < 1) requestAnimationFrame(step);
     else {
-      state.slewing = null; setTracking(o); draw();
-      toast(`Arrived at ${o.name}! Look in the eyepiece 👀`);
+      cancelSlew(); setTracking(o); draw();
+      if (alignOpen() && o === align.target) return toast(`Arrived near ${o.name}. Centre it with the finder and the joystick.`);
+      toast(`Arrived at ${o.name}.`);
     }
   })(t0);
 }
 function setTracking(o) {
+  if (o) offerResume(null);
   state.tracking = o || null;
   $('trackChip').classList.toggle('off', !o && !state.slewing);
   $('trackVerb').textContent = o ? 'Tracking' : state.slewing ? 'Moving' : 'Telescope';
   $('trackName').textContent = o ? o.name : state.slewing ? '…' : 'stopped';
   $('roMotors').textContent = o ? `tracking ${o.name}` : 'idle';
+  if (alignOpen()) alignMoved(o);
 }
 $('trackChip').onclick = (e) => {
   e.stopPropagation();
@@ -713,50 +901,177 @@ $('trackMenu').addEventListener('click', (e) => {
   if (b.dataset.a === 'here') pointHere();
   if (b.dataset.a === 'stop') { const n = state.tracking.name; setTracking(null); toast(`Stopped following ${n}. It will slowly drift out of view.`); }
 });
-function estop() {
-  cancelCountdown();
-  if (state.slewing) state.slewing.cancel = true;
-  state.slewing = null;
-  setTracking(null);
-  toast('🛑 Stopped. Telescope motors are off.');
+// The card after a STOP. It only offers: nothing moves until its button is pressed. It stays until it is
+// used or closed, or the telescope gets something new to do.
+let resume = null; // { o, goto }
+function offerResume(r) {
+  if (alignOpen()) r = null; // the wizard's card has its own "Go there again"
+  resume = r;
+  $('resume').classList.toggle('hidden', !r);
+  if (!r) return;
+  $('resumeText').textContent = r.goto ? `Go to ${r.o.name}` : `Follow ${r.o.name} again`;
 }
-$('btnEstop').onclick = estop;
+$('btnResumeClose').onclick = () => offerResume(null);
+$('btnResume').onclick = () => {
+  const { o, goto } = resume;
+  // Following again needs no countdown while the telescope still points there: same rule as pointHere().
+  if (!goto && angSep(o, state.scope) < epNumbers(state.ep.f).tfov / 2) {
+    setTracking(o);
+    return toast(`Following ${o.name} again.`);
+  }
+  if (o.alt < minAlt()) return toast(`${o.name} is below the ${minAlt()}° limit now.`);
+  if (state.follow === 'free' && offTarget()) setFollow('scope');
+  startCountdown(o);
+};
+function estop() {
+  const going = cdTarget ?? state.slewing?.to;
+  if (going) offerResume({ o: going, goto: true });
+  else if (state.tracking) offerResume({ o: state.tracking, goto: false }); // else keep a card that is already there
+  cancelCountdown();
+  cancelSlew();
+  releaseStick();
+  setTracking(null);
+  toast('Stopped.');
+}
+// STOP acts when it is pressed, not on release: with another finger down, Chrome sends no click at all.
+for (const b of [$('btnEstop'), $('cdStop')]) {
+  b.addEventListener('pointerdown', estop);
+  b.addEventListener('click', (e) => { if (e.detail === 0) estop(); }); // Enter key; a press has already stopped
+  b.addEventListener('keydown', (e) => { if (e.repeat) e.preventDefault(); }); // holding Enter is one press
+  // no click after a touch: the countdown's STOP is gone by then, and the click would hit what was under it
+  b.addEventListener('touchend', (e) => e.preventDefault());
+}
+// Space types a space only in a text box. On a slider, menu, tick box or number it means STOP.
+const isTextBox = (el) => el.matches('input[type="search"], input[type="text"]');
 document.addEventListener('keydown', (e) => {
-  if (e.target.matches('input, select')) return;
-  if (e.key === ' ' || e.key === 'Escape') { e.preventDefault(); estop(); }
+  if (e.key !== 'Escape' && (e.key !== ' ' || isTextBox(e.target))) return;
+  e.preventDefault();
+  if (!e.repeat) estop();
 });
 
 // ---------------------------------------------------------------- joystick (mock: moves reticle)
-(() => {
+// Lets go of the stick for the user: after a STOP it has to be pressed again to move.
+const releaseStick = (() => {
   const joy = $('joy'), knob = $('knob');
   let active = null, vec2 = [0, 0], raf = null;
   const R = 110 - 38;
   function setKnob(x, y) { knob.style.transform = `translate(${x}px, ${y}px)`; }
-  joy.addEventListener('pointerdown', (e) => { joy.setPointerCapture(e.pointerId); active = e.pointerId; move(e); loop(); });
+  joy.addEventListener('pointerdown', (e) => {
+    if (active !== null) return; // a second finger doesn't take over, or start a second loop
+    joy.setPointerCapture(e.pointerId); active = e.pointerId;
+    cancelSlew(); // the stick takes over from a go-to
+    move(e); loop();
+  });
   joy.addEventListener('pointermove', (e) => { if (e.pointerId === active) move(e); });
-  const end = () => { active = null; vec2 = [0, 0]; setKnob(0, 0); cancelAnimationFrame(raf); $('roMotors').textContent = 'idle'; };
+  const release = () => { if (active !== null) setTracking(null); active = null; vec2 = [0, 0]; setKnob(0, 0); cancelAnimationFrame(raf); $('roMotors').textContent = 'idle'; };
+  const end = (e) => { if (e.pointerId === active) release(); };
   joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+  const lostSight = () => { if (active !== null) release(); };
+  window.addEventListener('blur', lostSight);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) lostSight(); });
   function move(e) {
     const b = joy.getBoundingClientRect();
     let x = e.clientX - (b.left + b.width / 2), y = e.clientY - (b.top + b.height / 2);
     const l = Math.hypot(x, y); if (l > R) { x *= R / l; y *= R / l; }
     setKnob(x, y); vec2 = [x / R, -y / R];
   }
+  // Arrow buttons: hold one to move that way at the top speed.
+  document.querySelectorAll('#arrowPad [data-dir]').forEach((b) => {
+    b.addEventListener('pointerdown', (e) => {
+      if (active !== null) return;
+      b.setPointerCapture(e.pointerId); active = e.pointerId;
+      cancelSlew();
+      vec2 = b.dataset.dir.split(',').map(Number); loop();
+    });
+    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
+  });
   function loop() {
+    cancelAnimationFrame(raf);
     raf = requestAnimationFrame(loop);
-    if (!active) return;
-    const max = Number($('maxRate').value);
+    const max = topSpeed;
     const mag = Math.hypot(...vec2), rate = Math.round(mag * max);
-    $('roMotors').textContent = rate ? `rate ${rate} → AZM ${vec2[0] > 0.15 ? '+' : vec2[0] < -0.15 ? '−' : '0'} ALT ${vec2[1] > 0.15 ? '+' : vec2[1] < -0.15 ? '−' : '0'}` : 'idle';
+    setTracking(null); // before the motors line below, which it also writes
+    const ways = [vec2[1] > 0.15 ? 'up' : vec2[1] < -0.15 ? 'down' : '', vec2[0] > 0.15 ? 'right' : vec2[0] < -0.15 ? 'left' : ''];
+    if (rate) { $('trackChip').classList.remove('off'); $('trackVerb').textContent = 'Moving'; $('trackName').textContent = 'by hand'; }
+    $('roMotors').textContent = rate ? `moving ${ways.filter(Boolean).join(' and ')} (speed ${rate})` : 'idle';
     const degPerFrame = [0, 0.0005, 0.001, 0.003, 0.01, 0.03, 0.08, 0.15, 0.3, 0.5][rate] * 4;
     state.scope.az = (state.scope.az + vec2[0] * degPerFrame + 360) % 360;
-    state.scope.alt = Math.max(-5, Math.min(90, state.scope.alt + vec2[1] * degPerFrame));
-    setTracking(null);
+    // can't go below the lowest height; if it's already lower, it can only go up
+    const floor = Math.min(state.scope.alt, minAlt());
+    state.scope.alt = Math.max(floor, Math.min(90, state.scope.alt + vec2[1] * degPerFrame));
     if (state.follow === 'scope') { state.az = state.scope.az; state.alt = state.scope.alt; }
     draw();
   }
+  // Keyboard arrows drive too (plan §5.5): hold one or two at once, at the top speed. Not while typing.
+  const KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+  const keys = new Set();
+  const fromKeys = () => {
+    const v = [...keys].reduce((a, k) => [a[0] + KEYS[k][0], a[1] + KEYS[k][1]], [0, 0]);
+    const l = Math.hypot(...v);
+    return l ? [v[0] / l, v[1] / l] : [0, 0];
+  };
+  document.addEventListener('keydown', (e) => {
+    if (!KEYS[e.key] || e.target.matches?.('input[type="search"], input[type="text"], input[type="number"], select, textarea')) return;
+    e.preventDefault();
+    if (e.repeat || keys.has(e.key)) return;
+    if (active !== null && active !== 'keys') return; // the stick or a button is already held
+    keys.add(e.key);
+    if (active === null) { active = 'keys'; cancelSlew(); }
+    vec2 = fromKeys(); loop();
+  });
+  document.addEventListener('keyup', (e) => {
+    if (!keys.delete(e.key) || active !== 'keys') return;
+    if (keys.size) vec2 = fromKeys(); else release();
+  });
+  const releaseAll = () => { keys.clear(); release(); };
+  window.addEventListener('blur', () => keys.clear());
+  return releaseAll;
 })();
-$('maxRate').oninput = () => $('maxRateVal').textContent = $('maxRate').value;
+// Top speed: a 1–9 slider (the motor rates), with Slow / Medium / Fast above it
+let topSpeed = 6;
+const speedWord = (v) => (v <= 3 ? 'slow' : v <= 6 ? 'medium' : 'fast');
+const SPEED_HINT = { slow: 'For centring in the eyepiece.', medium: 'For the red-dot finder.', fast: 'For big moves across the sky.' };
+function setSpeed(v) {
+  topSpeed = v;
+  $('maxRate').value = v;
+  document.querySelectorAll('.speedwords span').forEach((el) => el.classList.toggle('on', el.dataset.w === speedWord(v)));
+  $('speedHint').textContent = `Speed ${v} of 9. ${SPEED_HINT[speedWord(v)]}`;
+}
+$('maxRate').oninput = () => setSpeed(Number($('maxRate').value));
+document.querySelectorAll('.speedwords span').forEach((el) => el.onclick = () => setSpeed({ slow: 2, medium: 5, fast: 9 }[el.dataset.w]));
+setSpeed(6);
+document.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => {
+  const pad = b.dataset.mode === 'arrows';
+  releaseStick();
+  document.querySelectorAll('[data-mode]').forEach((x) => x.classList.toggle('on', x === b));
+  $('arrowPad').classList.toggle('hidden', !pad);
+  document.querySelector('.joywrap').classList.toggle('hidden', pad);
+  document.querySelector('#panel-control > p.dim').textContent = pad ? 'Hold a button to move. Let go to stop.' : 'Drag the stick. Push further to go faster. Let go to stop.';
+});
+
+// ---------------------------------------------------------------- game controller (mock)
+// Real app: Gamepad API, detected on the first button press (plan §5.5.1). The mock pretends one is connected.
+const PADS = {
+  xbox: { name: 'Xbox', b: { track: 'A', stop: 'B', slow: 'LB', fast: 'RB' } },
+  ps: { name: 'PlayStation', b: { track: '✕', stop: '○', slow: 'L1', fast: 'R1' } },
+  switch: { name: 'Switch Pro', b: { track: 'B', stop: 'A', slow: 'L', fast: 'R' } },
+};
+let padKind = 'xbox';
+function renderPad() {
+  const k = PADS[padKind].b;
+  document.querySelectorAll('[data-pad]').forEach((b) => b.classList.toggle('on', b.dataset.pad === padKind));
+  $('padMap').innerHTML = [
+    ['Right stick', 'Drive the telescope (further = faster)'],
+    ['Left stick ↕', 'Zoom the map (Telescope mode)'],
+    ['D-pad ↑ / ↓', 'Next / previous eyepiece'],
+    [k.track, 'Track: point telescope here'],
+    [k.stop, 'STOP'],
+    [`Hold ${k.slow}`, 'Slow (speed 3)'],
+    [`Hold ${k.fast}`, 'Fast (speed 9)'],
+  ].map(([c, a]) => `<div class="k">${c}</div><div>${a}</div>`).join('');
+}
+document.querySelectorAll('[data-pad]').forEach((b) => b.onclick = () => { padKind = b.dataset.pad; renderPad(); });
+renderPad();
 
 // ---------------------------------------------------------------- night mode
 $('btnNight').onclick = () => { document.body.classList.toggle('night'); $('btnNight').classList.toggle('on'); };
@@ -767,78 +1082,186 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.rem
 
 // ---------------------------------------------------------------- modals
 const modal = $('modal'), body = $('modalBody');
-function openModal(html, onMount) { body.innerHTML = html; modal.classList.remove('hidden'); onMount?.(body); }
-function closeModal() { modal.classList.add('hidden'); }
+function openModal(html, onMount) { body.innerHTML = html; modal.classList.remove('hidden'); document.body.classList.add('modal-open'); onMount?.(body); }
+function closeModal() { modal.classList.add('hidden'); document.body.classList.remove('modal-open'); }
 modal.addEventListener('click', (e) => { if (e.target === modal || e.target.closest('[data-close]')) closeModal(); });
+
+// What the wizard can aim at, worked out from the sky right now: bright stars and planets, brightest first, and the
+// Moon last (it can be picked, but is never the default: its disc is harder to centre exactly than a point).
+// The Moon and planets only have to clear the lowest height; stars must be 20–70° up.
+const ALIGN_SPOTS = [
+  ...OBJECTS.filter((o) => ['moon', 'planet', 'star'].includes(o.type)),
+  ...Object.values(STAR_POS).filter((s) => !OBJECTS.some((o) => o.name === s.n)).map((s) => ({ ...s, name: s.n, type: 'star', icon: '⭐' })),
+].filter((o) => o.mag < 1.5).sort((a, b) => (a.type === 'moon') - (b.type === 'moon') || a.mag - b.mag);
+const azApart = (a, b) => Math.abs(((a.az - b.az + 540) % 360) - 180);
+// What the wizard aims at now, the first and second target once they are done, the ones that couldn't be used, and how far the
+// telescope is with this one: 'idle' | 'moving' | 'stopped' (before it got there) | 'there'.
+const newAlign = () => ({ step: 0, target: null, first: null, second: null, skipped: [], at: 'idle' });
+let align = newAlign();
+// Every target that is up, minus the ones marked as hidden. For the second target, the ones less than
+// MIN_APART degrees from the first (measured on the sky, not by compass direction) stay in the list, dimmed:
+// two targets close together can't fix the tripod's tilt. 60–120° apart is best.
+const MIN_APART = 40;
+function alignChoices() {
+  const near = (o) => align.first && angSep(o, align.first) < MIN_APART;
+  return ALIGN_SPOTS.filter((o) => !(o.alt < minAlt() || (o.type === 'star' && (o.alt < 20 || o.alt > 70))) && !align.skipped.includes(o))
+    .map((o) => ({ o, ok: !(align.first && (o === align.first || near(o))),
+      why: align.first && o === align.first ? 'used as the first target' : near(o) ? `only ${Math.round(angSep(o, align.first))}° from the first` : '' }))
+    .sort((a, b) => b.ok - a.ok || (align.first ? Math.abs(angSep(a.o, align.first) - 90) - Math.abs(angSep(b.o, align.first) - 90) : 0));
+}
+const inText = (o) => o.name.replace(/^The /, 'the ');
+const dirWord = (o) => ({ N: 'north', NE: 'north-east', E: 'east', SE: 'south-east', S: 'south', SW: 'south-west', W: 'west', NW: 'north-west' })[compassDir(o.az)];
+const howToSpot = (o) => (o.type === 'moon' ? 'You can\'t mistake it.' : o.type === 'planet' ? 'It looks like a bright star that doesn\'t twinkle.' : 'It is one of the brightest stars, and it twinkles.');
+const alignOpen = () => !$('alignCard').classList.contains('hidden');
+function closeAlignCard() { $('alignCard').classList.add('hidden'); document.body.classList.remove('aligning'); draw(); }
+// Picking a target shows it on the map.
+function showOnMap(o) { setFollow('free'); flyTo(() => o, { fov: Math.min(state.fov, 40) }); }
+// The card for the target steps. It shows only what is needed now: choose and go, or centre.
+function renderAlignCard() {
+  const second = align.step === 3, all = alignChoices(), list = all.filter((c) => c.ok).map((c) => c.o);
+  if (align.at !== 'moving' && align.at !== 'there' && !list.includes(align.target)) align.target = list[0] ?? null;
+  const t = align.target, last = align.skipped.at(-1);
+  let text, buttons;
+  if (!t) {
+    text = `<p>${last ? 'That was the last bright one that is high enough.' : 'Nothing bright is high enough for this right now.'}</p>`;
+    buttons = last ? '<button class="big go" data-al="again">Show them all again</button>' : '';
+  } else if (align.at === 'moving') {
+    text = `<p><b>Moving to ${inText(t)}…</b></p><p><b>STOP</b> stops it at once.</p>`;
+    buttons = '';
+  } else if (align.at === 'there') {
+    text = `<ol><li>The finder's <b>red dot</b> shows where the telescope points. Drive with the joystick until it is on ${inText(t)}.</li>
+      <li>Look in the <b>eyepiece${epChoices().length ? ` (${wideEyepiece().f} mm)` : ''}</b> and centre ${inText(t)} at the Slow speed.</li>
+      <li>Blurry? Turn the <b>focus knob</b> slowly until it is sharp.</li></ol>`;
+    buttons = `<button class="big go" data-al="middle">It's centred</button><button class="secondary" data-al="joystick">Show joystick</button>
+      <button class="secondary" data-al="next">I can't find it</button><button class="secondary" data-al="go">Go again</button>`;
+  } else {
+    const intro = align.at === 'stopped' ? `<b>Stopped before it got to ${inText(t)}.</b> Go there again when you are ready.`
+      : `<b>${t.name}</b> is in the ${dirWord(t)}. ${howToSpot(t)}`;
+    text = `<p>${intro}</p>
+      <div class="tiles">${all.map(({ o, ok, why }) => {
+        return `<button class="tile ${o === t ? 'sel' : ''} ${ok ? '' : 'off'}" ${ok ? `data-target="${o.name}"` : 'disabled'}>
+          <span class="ti">${o.icon ?? '⭐'}</span><span><div class="tn">${o.name}</div>
+          <div class="ta">${Math.round(o.alt)}° up · ${compassDir(o.az)} · mag ${o.mag}</div>${why ? `<div class="tw">${why}</div>` : ''}</span></button>`; }).join('')}</div>
+      <p class="dim">${second ? 'It should land close now.' : 'The first go-to is rough and may stop to one side. Use the red-dot finder and the joystick to centre it.'}</p>`;
+    buttons = `<button class="big go" data-al="go">Go there${align.at === 'stopped' ? ' again' : ''}</button><button class="secondary" data-al="next">Can't see it (hidden)</button>`;
+  }
+  if (second && align.at !== 'moving') buttons += '<button class="secondary" data-al="skip">Skip</button>';
+  $('alignCard').innerHTML = `<div class="ac-head"><button class="icon" data-al="back" title="Back" aria-label="Back" ${align.at === 'moving' ? 'disabled' : ''}>←</button><small class="dim">Step ${align.step + 1} of ${ALIGN_STEPS.length}</small><button class="icon" data-al="close" title="Close" aria-label="Close">✕</button></div>
+    <h2>${ALIGN_STEPS[align.step].t}${t ? `: ${t.name}` : ''}</h2>
+    <div class="ac-text">${second && align.at === 'idle' ? '<p class="dim">Recommended: it corrects tripod tilt. You can skip it.</p>' : ''}${text}</div>
+    <div class="ac-btns">${buttons}</div>`;
+  $('alignCard').classList.remove('hidden');
+  document.body.classList.add('aligning');
+  draw(); // the map makes room for the card
+}
+// The telescope started, stopped or arrived (called for every change of tracking, so also while the stick is held).
+function alignMoved(tracked) {
+  const was = align.at, to = state.slewing?.to;
+  if (to) align.at = to === align.target ? 'moving' : 'idle';
+  else if (was === 'moving') align.at = tracked === align.target ? 'there' : 'stopped';
+  if (align.at !== was) renderAlignCard();
+}
+$('alignCard').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const t = align.target, a = b.dataset.al;
+  if (b.dataset.target) { align.target = ALIGN_SPOTS.find((x) => x.name === b.dataset.target); align.at = 'idle'; renderAlignCard(); return showOnMap(align.target); }
+  if (a === 'go') return t.alt < minAlt() ? toast(`${t.name} is below the ${minAlt()}° limit now.`) : goTo(t);
+  if (a === 'joystick') return showPanel('control');
+  if (a === 'next') { align.skipped.push(t); align.at = 'idle'; return renderAlignCard(); }
+  if (a === 'again') { align.skipped = []; return renderAlignCard(); }
+  if (a === 'close') return closeAlignCard();
+  if (a === 'middle') {
+    // From now on the app knows where the telescope really points: at the target.
+    releaseStick();
+    state.scope = { az: t.az, alt: t.alt };
+    if (state.follow === 'scope') { state.az = t.az; state.alt = t.alt; }
+    setTracking(t);
+    toast(`${t.name} recorded.`);
+    if (align.step === 2) align.first = t; else align.second = t;
+  }
+  openAlign(align.step + (a === 'back' ? -1 : 1));
+});
 
 const ALIGN_STEPS = [
   { t: 'Where?', html: () => `
-    <h2>Where are you? 📍</h2>
-    <p class="dim">The sky looks different from every place on Earth, so the telescope needs to know where you are and what time it is.</p>
-    <div class="choice" style="grid-template-columns:1fr"><button class="on">⭐ Same place as last time: <b>Philadelphia, PA</b> <span class="dim">(saved 26 Dec)</span></button></div>
+    <h2>Where are you?</h2>
+    <p class="dim">Location and time decide where everything is in the sky.</p>
+    <div class="choice" style="grid-template-columns:1fr"><button class="on">Same place as last time: <b>Philadelphia, PA</b> <span class="dim">(saved 26 Dec)</span></button></div>
     <div class="dim small" style="margin:6px 2px">…or somewhere new:</div>
-    <div class="choice"><button>📡 Use this device's location</button><button>🔢 Type a ZIP code</button><button>🗺️ Pick on a map</button></div>
+    <div class="choice"><button>Use this device's location</button><button>Type a ZIP code</button><button>Pick on a map</button></div>
     <div class="mapbox">[ map / ZIP entry appears here when "somewhere new" is picked ]</div>
-    <p>🕘 Time from this device: <b>Sat 26 Dec 2026, 9:00 PM EST</b> ✓</p>` },
-  { t: 'Set up', html: () => `
-    <h2>Set up the telescope 🔭</h2>
-    <div class="illus">🧭 ➡ 🔭</div>
-    <div class="checklist">
-      ☐ Put the tripod on firm, flat ground<br>
-      ☐ Make the tripod level (use the bubble level)<br>
-      ☐ Point the tube <b>North</b> <span class="dim">(compass says: turn a little left ↺)</span><br>
-      ☐ Make the tube <b>level</b> with the ground<br>
-      ☐ Turn the power switch ON
-    </div>
-    <p class="dim">Grown-up tip: Polaris (the North Star) is straight north. The phone compass helps, but stay away from metal.</p>` },
-  { t: 'Star 1', html: () => `
-    <h2>First alignment star ⭐</h2>
-    <p>We picked a bright one that is easy to find: <b>Capella</b> (high in the east, very bright, yellow).</p>
-    <div class="choice"><button class="on">Capella<br><small class="dim">bright · NE · 50° up</small></button><button>Jupiter<br><small class="dim">brightest · E · 35° up</small></button><button>Sirius<br><small class="dim">bright · SE · 18° up</small></button></div>
-    <ol><li>Press <b>Go there</b>. The telescope moves close to the star.</li>
-    <li>Look through the <b>red dot finder</b>. Use the joystick to put the star on the red dot.</li>
-    <li>Look in the <b>eyepiece (21 mm)</b> and nudge it to the middle.</li></ol>
-    <div class="row gap"><button class="big go" style="padding:10px 16px">Go there 🚀</button><button class="secondary">🕹️ Show joystick</button><button class="big secondary" style="padding:10px 16px">✅ It's in the middle!</button></div>` },
-  { t: 'Star 2', html: () => `
-    <h2>Second star (makes it more accurate) ✨</h2>
-    <p>Now let's do one more, far away from the first: <b>Sirius</b> in the south-east.</p>
-    <p class="dim">You can skip this — one star is enough for the Moon and planets.</p>
-    <div class="row gap"><button class="big go" style="padding:10px 16px">Go there 🚀</button><button class="big secondary" style="padding:10px 16px">✅ It's in the middle!</button><button class="secondary">Skip</button></div>` },
+    <p>Time from this device: <b>Sat 26 Dec 2026, 10:00 PM EST</b></p>` },
+  { t: 'Set up', html: () => {
+    const w = wideEyepiece();
+    return `
+    <h2>Get the telescope ready</h2>
+    <ol class="setup big-steps">
+      <li><span>📐</span><div><b>Level the tripod.</b> Use the bubble level if it has one.</div></li>
+      <li><span>🧭</span><div><b>Point the tube north</b> and make it <b>level</b>. This is where the app starts counting from. It doesn't need to be exact.</div></li>
+      <li><span>👁️</span><div><b>Put in the widest eyepiece:</b> ${w ? (w.zoom ? `the zoom, set to <b>${w.f} mm</b>` : `the <b>${w.f} mm</b>`) : 'none is in the list yet (Setup)'}. It shows the most sky, so the targets are easier to find.</div></li>
+      <li><span>🔴</span><div><b>Lens caps off</b> and the <b>red-dot finder</b> switched on.</div></li>
+    </ol>
+    <p class="dim">Polaris, the North Star, marks north.</p>`;
+  } },
+  { t: 'First target', card: true },
+  { t: 'Second target', card: true },
   { t: 'Done', html: () => `
-    <h2>All set! 🎉</h2>
-    <div class="illus">🌌</div>
-    <p>Pointing accuracy: <b>about 0.3°</b> — that's well inside your 1.3° view.</p>
-    <p>Try one of <b>Tonight's best</b> on the left. Tip: if something isn't quite centred after a go-to, center it with the joystick and press <b>📌 Track this spot</b> on the Drive tab.</p>` },
+    <h2>Aligned</h2>
+    <p>Pointing accuracy: <b>about 0.3°</b>.${accuracyNote(0.3)}</p>
+    <p>If something isn't quite centred after a go-to, centre it with the joystick and press <b>Track this spot</b> on the Drive tab.</p>` },
 ];
+// An object that lands `err` degrees from the middle is in view only if half the view is wider than that
+function accuracyNote(err) {
+  const w = wideEyepiece(); if (!w) return '';
+  const { tfov } = epNumbers(w.f), view = `the ${tfov.toFixed(2)}° view at ${w.f} mm`;
+  return err < tfov / 2 ? ` Things should land inside ${view}${w.zoom ? ', so look there first, then zoom in' : ''}.` : ` Things may land just outside ${view}: nudge with the joystick.`;
+}
 function openAlign(i = 0) {
+  if (i < 2) align = newAlign();
+  if (ALIGN_STEPS[i].card) {
+    if (i === 2 && align.first) align = { ...newAlign(), target: align.first }; // back from the second target
+    else if (i !== align.step) align.target = null;
+    Object.assign(align, { step: i, second: null, at: 'idle' });
+    closeModal(); offerResume(null);
+    return renderAlignCard();
+  }
+  align.step = i;
+  closeAlignCard();
+  if (i === 4) document.querySelector('[data-open="align"] b').textContent = align.second ? '2 targets' : '1 target';
   const steps = ALIGN_STEPS.map((s, k) => `<div class="st ${k < i ? 'done' : k === i ? 'cur' : ''}"><div class="b"></div>${s.t}</div>`).join('');
   openModal(`<div class="steps">${steps}</div><div class="step-body">${ALIGN_STEPS[i].html()}</div>
     <div class="step-nav"><button class="secondary" id="stBack" ${i === 0 ? 'disabled' : ''}>← Back</button>
     <button class="big go" id="stNext" style="padding:10px 22px">${i === ALIGN_STEPS.length - 1 ? 'Start observing' : 'Next →'}</button></div>`, (el) => {
     el.querySelector('#stBack').onclick = () => openAlign(i - 1);
     el.querySelector('#stNext').onclick = () => (i === ALIGN_STEPS.length - 1 ? closeModal() : openAlign(i + 1));
-    el.querySelectorAll('.choice').forEach((ch) => ch.addEventListener('click', (e) => {
-      const b = e.target.closest('button'); if (!b) return;
-      ch.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
-    }));
+    choiceButtons(el);
   });
+}
+function choiceButtons(el) {
+  el.querySelectorAll('.choice').forEach((ch) => ch.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    ch.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+  }));
 }
 function openConnect() {
   openModal(`
-    <h2>Connect the telescope 🔌</h2>
+    <h2>Connect the telescope</h2>
     <div class="choice">
-      <button class="on">🔌 USB cable<br><small class="dim">FT232R adapter</small></button>
-      <button>🎮 Practice mode<br><small class="dim">simulated telescope</small></button>
-      <button disabled style="opacity:.4">📶 Bluetooth<br><small class="dim">future</small></button>
+      <button class="on">USB cable<br><small class="dim">FT232R adapter</small></button>
+      <button>Practice mode<br><small class="dim">simulated telescope</small></button>
+      <button disabled style="opacity:.4">Bluetooth<br><small class="dim">future</small></button>
     </div>
     <ol class="checklist" style="font-size:15px;line-height:1.8">
-      <li>Plug the cable into the telescope's hand-control socket and the computer. ✅ <span class="dim">adapter found (remembered from last time)</span></li>
-      <li>Turn on the telescope power. ✅ <span class="dim">motors answered: AZM v4.21, ALT v4.21</span></li>
+      <li>Plug the cable into the telescope's hand-control socket and the computer. <span class="dim">Adapter found (remembered from last time).</span></li>
+      <li>Turn on the telescope power. <span class="dim">Both motors answered (v5.21).</span></li>
     </ol>
     <p class="dim">First time only: the browser asks which device to use — pick <b>FT232R USB UART</b>. After that it reconnects automatically.</p>
-    <div class="row gap"><button class="big go" style="padding:10px 16px" data-close>Connected ✓</button><button class="secondary">Choose a different adapter…</button></div>`);
+    <div class="row gap"><button class="big go" style="padding:10px 16px" data-close>Connected</button><button class="secondary">Choose a different adapter…</button></div>`);
 }
-function openWhere() { openAlign(0); }
+// Only the where-and-when step: it doesn't lead on into the wizard, and leaves one that is open as it is.
+function openWhere() {
+  openModal(`${ALIGN_STEPS[0].html()}<div class="step-nav"><span></span><button class="big go" style="padding:10px 22px" data-close>Done</button></div>`, choiceButtons);
+}
 document.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => ({ align: openAlign, connect: openConnect, where: openWhere })[b.dataset.open]());
 
 // ---------------------------------------------------------------- settings: edit → Save → Confirm / Cancel
@@ -856,7 +1279,11 @@ function pendingChanges() {
   });
 }
 function refreshSaveBar() {
-  document.querySelectorAll('.ep-item').forEach((row) => { const cb = row.querySelector('input'); if (cb) row.classList.toggle('removed', !cb.checked); });
+  document.querySelectorAll('.ep-item').forEach((row) => {
+    const cb = row.querySelector('input'), b = row.querySelector('.rm'); if (!cb) return;
+    row.classList.toggle('removed', !cb.checked);
+    b.textContent = cb.checked ? '✕' : '↺'; b.title = cb.checked ? 'Remove this eyepiece' : 'Keep this eyepiece';
+  });
   const ch = pendingChanges(), n = ch.length;
   if (!n) confirming = false;
   $('panel-setup').classList.toggle('confirming', confirming);
@@ -867,11 +1294,14 @@ function refreshSaveBar() {
   save.textContent = confirming ? '✓ Confirm' : n ? `Save ${n} change${n > 1 ? 's' : ''}` : 'Save changes';
   undo.textContent = confirming ? 'Cancel' : 'Undo';
 }
+// Keep a typed number inside its limits; a blank box goes back to the saved value.
+settingEls.filter((el) => el.type === 'number').forEach((el) => el.addEventListener('change', () => {
+  el.value = el.value === '' ? savedSettings[el.dataset.setting] : Math.max(Number(el.min), Math.min(Number(el.max), Number(el.value)));
+}));
 settingEls.forEach((el) => { el.addEventListener('change', refreshSaveBar); el.addEventListener('input', refreshSaveBar); });
 document.querySelectorAll('.ep-item .rm').forEach((b) => b.onclick = () => {
   const cb = b.closest('.ep-item').querySelector('input');
   cb.checked = !cb.checked;
-  b.textContent = cb.checked ? '✕' : '↺'; b.title = cb.checked ? 'Remove this eyepiece' : 'Keep this eyepiece';
   refreshSaveBar();
 });
 function revertSettings() {
@@ -879,25 +1309,26 @@ function revertSettings() {
     const v = savedSettings[el.dataset.setting];
     if (el.type === 'checkbox') el.checked = v === 'on'; else el.value = v;
   }
-  document.querySelectorAll('.ep-item .rm').forEach((b) => { b.textContent = '✕'; b.title = 'Remove this eyepiece'; });
   refreshSaveBar();
 }
 $('btnUndoSettings').onclick = () => { if (confirming) { confirming = false; refreshSaveBar(); } else revertSettings(); };
 $('btnSaveSettings').onclick = () => {
-  if (!confirming) { confirming = true; refreshSaveBar(); return; }
+  if (!confirming) { confirming = true; refreshSaveBar(); $('btnUndoSettings').focus(); return; } // focus: Enter twice cancels
   savedSettings = Object.fromEntries(settingEls.map((x) => [x.dataset.setting, keyOf(x)]));
   confirming = false;
   applySettings(); refreshSaveBar();
-  toast('Settings saved on this device ✓');
+  toast('Settings saved on this device.');
 };
 function applySettings() {
   skySetting = savedSettings['Sky darkness'];
   state.showLines = savedSettings['Constellation lines'] === 'on';
+  state.showNames = savedSettings['Names'] === 'on';
   if (!epChoices().some((c) => c.f === state.ep.f) && epChoices().length) state.ep.f = epChoices().at(-1).f;
   renderLeft(); renderInfo(); renderEpButton(); draw();
 }
 
 // ---------------------------------------------------------------- boot
+state.ep.f = epChoices().at(-1)?.f ?? null; // the widest eyepiece in the list, whatever it is
 window.addEventListener('resize', resize);
 resize();
 state.az = state.scope.az; state.alt = state.scope.alt;
