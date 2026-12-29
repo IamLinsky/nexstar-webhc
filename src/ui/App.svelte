@@ -1,0 +1,132 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { app, boot } from '../app/store.svelte';
+  import { mount } from '../mount/controller.svelte';
+  import { checkGoto } from '../app/safety';
+  import { SkyFrame } from '../astro/sky';
+  import SkyMap from './SkyMap.svelte';
+  import Toolbar from './Toolbar.svelte';
+  import LeftPanel from './LeftPanel.svelte';
+  import RightPanel from './RightPanel.svelte';
+  import ConnectDialog from './ConnectDialog.svelte';
+  import LocationDialog from './LocationDialog.svelte';
+  import AlignCard from './AlignCard.svelte';
+
+  let map: SkyMap;
+
+  function estop() {
+    app.cancelCountdown();
+    mount.stop();
+    app.say('Stopped.');
+  }
+
+  /** "Point telescope here": Free mode = map centre (with checks and countdown); else resume/track here. */
+  function pointHere() {
+    if (!mount.connected) return;
+    if (app.follow === 'free') {
+      const c = { ...app.mapCentre };
+      const f = new SkyFrame(new Date(), app.site);
+      const chk = checkGoto({ frame: f, model: mount.model, enc: mount.enc, target: c, altLimit: app.settings.altLimit, practice: mount.status === 'sim' });
+      if (!mount.model.stars.length) return app.say('Align the telescope first (🎯 Align).', 'warn');
+      if (!chk.ok) return app.say(chk.why, 'warn');
+      const rd = f.toRaDec(SkyFrame.unrefract(c));
+      app.withCountdown('Going to the map centre', () => mount.goto({ name: 'map centre', at: (fr) => fr.altaz(rd.ra, rd.dec, true) }));
+    } else if (mount.trackPaused) {
+      mount.startTracking(mount.trackPaused);
+    } else {
+      mount.trackHere();
+    }
+  }
+
+  // keyboard: Space / Esc = STOP (always, even in inputs); arrows = drive
+  const KEYS: Record<string, [number, number]> = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+  const held = new Set<string>();
+  let keyBeat: ReturnType<typeof setInterval> | null = null;
+  function sendKeys() {
+    let x = 0, y = 0;
+    for (const k of held) { x += KEYS[k][0]; y += KEYS[k][1]; }
+    const s = app.settings.topSpeed;
+    mount.setJoystick(x * s, y * s);
+  }
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Escape' || (e.key === ' ' && !(e.target as HTMLElement).matches('input[type=text], input[type=search], input:not([type])'))) {
+      e.preventDefault();
+      estop();
+      return;
+    }
+    if ((e.target as HTMLElement).matches('input, select, textarea')) return;
+    if (KEYS[e.key] && !e.repeat && mount.connected) {
+      e.preventDefault();
+      held.add(e.key);
+      sendKeys();
+      keyBeat ??= setInterval(sendKeys, 200);
+    }
+  }
+  function onKeyUp(e: KeyboardEvent) {
+    if (!held.delete(e.key)) return;
+    if (held.size) return sendKeys();
+    if (keyBeat) clearInterval(keyBeat);
+    keyBeat = null;
+    mount.releaseJoystick();
+  }
+  // losing focus or hiding the page stops manual driving (the watchdog would too)
+  function onBlur() {
+    if (held.size || mount.joyActive) {
+      held.clear();
+      if (keyBeat) clearInterval(keyBeat);
+      keyBeat = null;
+      mount.releaseJoystick();
+    }
+  }
+
+  onMount(() => {
+    boot();
+    if (!app.settings.site) app.dialog = 'location';
+    const vis = () => document.hidden && onBlur();
+    document.addEventListener('visibilitychange', vis);
+    return () => document.removeEventListener('visibilitychange', vis);
+  });
+
+  $effect(() => {
+    document.body.classList.toggle('night', app.night);
+  });
+  // keep the align card in sync after a lost connection
+  $effect(() => {
+    if (!mount.connected && app.align?.target) app.align = { ...app.align, target: null };
+  });
+</script>
+
+<svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onblur={onBlur} />
+
+<SkyMap bind:this={map} />
+<Toolbar onFollow={(m) => map.setFollow(m)} onPointHere={pointHere} onStop={estop} />
+<LeftPanel onShow={(o) => map.showObject(o)} />
+<RightPanel />
+
+{#if mount.status === 'aux' && !mount.answering}
+  <div class="banner error">The telescope isn't answering. Check the cable and power. If it's moving, switch it off.</div>
+{:else if mount.status === 'none' && !app.dialog}
+  <div class="banner warn">Not connected. <button class="secondary sm" onclick={() => (app.dialog = 'connect')}>Connect…</button></div>
+{/if}
+
+{#if app.align}<AlignCard />{/if}
+{#if app.dialog === 'connect'}<ConnectDialog />{/if}
+{#if app.dialog === 'location'}<LocationDialog />{/if}
+
+{#if app.countdown}
+  <div class="overlay">
+    <div class="cd-box">
+      <div>{app.countdown.label}</div>
+      <div class="cd-num">{app.countdown.n}</div>
+      <div class="dim">Stand back from the telescope</div>
+      <div class="row center gap">
+        <button class="secondary" onclick={() => { app.cancelCountdown(); app.say('Cancelled.'); }}>Cancel</button>
+        <button class="estop" onclick={estop}>STOP</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+{#if app.toast}
+  <div class="toast {app.toast.kind}">{app.toast.text}</div>
+{/if}

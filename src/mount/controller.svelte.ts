@@ -1,0 +1,384 @@
+// The one place that drives the mount: connection, position polling, go-to (fast then slow),
+// tracking, the joystick with its watchdog, and STOP. UI components only call these methods.
+import { HOME_MODEL, encToSky, fromSamples, skyToEnc, type Model, type Sample } from '../astro/pointing';
+import { SkyFrame, type Site } from '../astro/sky';
+import { dAz, sep, type AltAz } from '../astro/vec';
+import { AuxMount } from './auxmount';
+import { SimMount } from './sim';
+import { Cancelled, GOTO_FAST_DPS, type Axis, type Dir, type MountDriver } from './types';
+
+/** Something to point at: its apparent (refracted) sky position at any moment. */
+export type Target = { name: string; id?: string; at: (f: SkyFrame) => AltAz };
+
+type Status = 'none' | 'connecting' | 'aux' | 'sim';
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export class MountController {
+  status = $state<Status>('none');
+  versions = $state({ az: '', alt: '' });
+  // $state.raw: these objects are replaced, never mutated, and must keep their identity
+  // (a deep $state proxy would make `this.tracking === t` false)
+  enc = $state.raw<AltAz | null>(null); // last motor position
+  answering = $state(true); // false when position polls keep failing
+  slewing = $state<string | null>(null); // name of the go-to target
+  slewPhase = $state<'fast' | 'slow' | null>(null);
+  tracking = $state.raw<Target | null>(null);
+  trackPaused = $state.raw<Target | null>(null); // last target, for "resume"
+  model = $state.raw<Model>(HOME_MODEL);
+  joyActive = $state(false);
+  lastError = $state('');
+
+  site: Site = { lat: 40, lon: -75 };
+  altLimit = 10;
+  trackMode: 'goto' | 'rate' = 'goto';
+  onEvent: (msg: string, kind?: 'info' | 'warn' | 'error') => void = () => {};
+
+  private driver: MountDriver | null = null;
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private op = 0; // bumps on STOP / new go-to / new tracking: running loops notice and quit
+  private fails = 0;
+
+  get driverKind() {
+    return this.driver?.kind ?? null;
+  }
+  get sim(): SimMount | null {
+    return this.driver instanceof SimMount ? this.driver : null;
+  }
+  get connected() {
+    return this.status === 'aux' || this.status === 'sim';
+  }
+  frame(at = new Date()) {
+    return new SkyFrame(at, this.site);
+  }
+  /** Where the telescope points in the sky (apparent), via the pointing model. */
+  get scopeSky(): AltAz | null {
+    return this.enc ? encToSky(this.model, this.enc) : null;
+  }
+
+  // ------------------------------------------------------------------ connection
+  async connectAux(port: unknown) {
+    await this.disconnect();
+    this.status = 'connecting';
+    try {
+      const m = await AuxMount.open(port);
+      this.attach(m);
+      this.status = 'aux';
+      this.versions = { ...m.versions };
+      // Something may still be moving from before (a pulled cable leaves a MOVE running).
+      await m.stop().catch(() => {});
+    } catch (e) {
+      this.status = 'none';
+      throw e;
+    }
+  }
+
+  async connectSim() {
+    await this.disconnect();
+    const m = new SimMount();
+    this.attach(m);
+    this.status = 'sim';
+    this.versions = { ...m.versions };
+  }
+
+  private attach(m: MountDriver) {
+    this.driver = m;
+    this.fails = 0;
+    this.answering = true;
+    m.onLost = (why) => {
+      this.halt();
+      this.driver = null;
+      this.status = 'none';
+      this.enc = null;
+      this.onEvent(`Telescope disconnected: ${why}. Turn the telescope's power off if it is still moving.`, 'error');
+    };
+    this.pollTimer = setInterval(() => this.poll(), 500);
+    this.poll();
+  }
+
+  async disconnect() {
+    this.halt();
+    if (this.pollTimer) clearInterval(this.pollTimer);
+    this.pollTimer = null;
+    const d = this.driver;
+    this.driver = null;
+    if (d) {
+      await d.stop().catch(() => {});
+      await d.close().catch(() => {});
+    }
+    this.status = 'none';
+    this.enc = null;
+  }
+
+  private polling = false;
+  private async poll() {
+    const d = this.driver;
+    if (!d || this.polling) return;
+    this.polling = true;
+    try {
+      const p = await d.getPosition();
+      if (p) {
+        this.enc = p;
+        this.fails = 0;
+        if (!this.answering) this.onEvent('The telescope is answering again.');
+        this.answering = true;
+      } else if (++this.fails === 4) {
+        this.answering = false;
+        this.onEvent("The telescope stopped answering. Check the cable and the power.", 'warn');
+      }
+    } catch (e) {
+      if (!(e instanceof Cancelled)) this.fails++;
+    } finally {
+      this.polling = false;
+    }
+  }
+
+  // ------------------------------------------------------------------ STOP
+  /** Cancel every automatic action (no bus traffic). */
+  private halt() {
+    this.op++;
+    this.slewing = null;
+    this.slewPhase = null;
+    if (this.tracking) this.trackPaused = this.tracking;
+    this.tracking = null;
+    this.joy = { az: 0, alt: 0 };
+    this.joyActive = false;
+    if (this.joyTimer) clearInterval(this.joyTimer);
+    this.joyTimer = null;
+  }
+
+  async stop(): Promise<boolean> {
+    this.halt();
+    const d = this.driver;
+    if (!d) return true;
+    const ok = await d.stop().catch(() => false);
+    if (!ok) this.onEvent('STOP was not confirmed by both motors. If it keeps moving, switch the telescope off.', 'error');
+    return ok;
+  }
+
+  // ------------------------------------------------------------------ go-to
+  /** Slew to a target (fast, then slow for the last bit), then track it. Resolves when done. */
+  async goto(t: Target): Promise<boolean> {
+    const d = this.driver;
+    if (!d) return false;
+    const my = ++this.op;
+    this.tracking = null;
+    this.trackPaused = null;
+    this.slewing = t.name;
+    try {
+      for (const fast of [true, false]) {
+        this.slewPhase = fast ? 'fast' : 'slow';
+        const from = this.enc;
+        // aim where the target will be when we get there
+        const lead = fast && from ? Math.min(60, (sep(encToSky(this.model, from), t.at(this.frame())) / GOTO_FAST_DPS) * 1000) : 0;
+        const e = this.clampEnc(skyToEnc(this.model, t.at(this.frame(new Date(Date.now() + lead)))));
+        const okA = await d.gotoAxis('az', e.az, fast);
+        const okB = await d.gotoAxis('alt', e.alt, fast);
+        if (my !== this.op) return false;
+        if (!okA || !okB) throw new Error('the motors did not accept the go-to');
+        const dist = from ? Math.max(Math.abs(dAz(from.az, e.az)), Math.abs(from.alt - e.alt)) : 180;
+        await this.waitArrive(my, fast ? dist / GOTO_FAST_DPS * 2 + 20 : 40);
+        if (my !== this.op) return false;
+      }
+      this.slewing = null;
+      this.slewPhase = null;
+      this.startTracking(t, my);
+      return true;
+    } catch (e) {
+      if (my === this.op) {
+        await this.stop();
+        if (!(e instanceof Cancelled)) this.onEvent(`Go-to stopped: ${(e as Error).message}`, 'error');
+      }
+      return false;
+    }
+  }
+
+  private clampEnc(e: AltAz): AltAz {
+    return { az: e.az, alt: Math.max(-2, Math.min(88, e.alt)) };
+  }
+
+  private async waitArrive(my: number, timeoutS: number) {
+    const d = this.driver!;
+    const t0 = performance.now();
+    const done = { az: false, alt: false };
+    while (my === this.op) {
+      await sleep(400);
+      if (my !== this.op) return;
+      for (const k of ['az', 'alt'] as Axis[]) if (!done[k]) done[k] = (await d.slewDone(k)) === true;
+      if (done.az && done.alt) return;
+      if (performance.now() - t0 > timeoutS * 1000) throw new Error('it took too long to arrive');
+    }
+  }
+
+  // ------------------------------------------------------------------ tracking
+  startTracking(t: Target, my = ++this.op) {
+    this.tracking = t;
+    this.trackPaused = null;
+    this.trackLoop(t, my);
+  }
+
+  pauseTracking() {
+    if (!this.tracking) return;
+    const t = this.tracking;
+    this.stop().then(() => (this.trackPaused = t));
+  }
+
+  /** Keep the telescope on whatever it points at now (a fixed patch of sky). */
+  trackHere(name = 'this spot') {
+    const s = this.scopeSky;
+    if (!s) return;
+    const f = this.frame();
+    const rd = f.toRaDec(SkyFrame.unrefract(s));
+    this.startTracking({ name, at: (fr) => fr.altaz(rd.ra, rd.dec, true) });
+  }
+
+  private async trackLoop(t: Target, my: number) {
+    const d = this.driver;
+    if (!d) return;
+    let lastRate = { az: 0, alt: 0 };
+    try {
+      while (my === this.op && this.tracking === t) {
+        const now = this.frame();
+        const sky = t.at(now);
+        if (sky.alt < this.altLimit - 2) {
+          this.onEvent(`${t.name} went too low, so tracking stopped.`, 'warn');
+          await this.stop();
+          this.trackPaused = null;
+          return;
+        }
+        if (this.trackMode === 'rate' && this.enc) {
+          // variable rate from the target's motion over the next minute, plus a gentle pull
+          // towards the target to correct the error
+          const e0 = skyToEnc(this.model, sky);
+          const e1 = skyToEnc(this.model, t.at(this.frame(new Date(Date.now() + 60_000))));
+          const rate = { az: (dAz(e0.az, e1.az) / 60) * 3600, alt: ((e1.alt - e0.alt) / 60) * 3600 };
+          const err = { az: dAz(this.enc.az, e0.az) * 3600, alt: (e0.alt - this.enc.alt) * 3600 };
+          const cmd = { az: rate.az + 0.3 * err.az, alt: rate.alt + 0.3 * err.alt };
+          for (const k of ['az', 'alt'] as Axis[]) {
+            const c = Math.max(-3600, Math.min(3600, cmd[k]));
+            if (Math.abs(c - lastRate[k]) > 0.5) await d.setRate(k, c);
+            lastRate[k] = c;
+          }
+          await sleep(1000);
+        } else {
+          // Plan B: small slow go-tos to where the target will be in 1.5 s
+          const e = this.clampEnc(skyToEnc(this.model, t.at(this.frame(new Date(Date.now() + 1500)))));
+          await d.gotoAxis('az', e.az, false);
+          await d.gotoAxis('alt', e.alt, false);
+          await sleep(2000);
+        }
+      }
+    } catch (e) {
+      if (!(e instanceof Cancelled) && my === this.op) this.onEvent(`Tracking stopped: ${(e as Error).message}`, 'error');
+    }
+  }
+
+  // ------------------------------------------------------------------ joystick
+  private joy = { az: 0, alt: 0 }; // signed rates −9..9
+  private sent = { az: 0, alt: 0 };
+  private joyBeat = 0;
+  private joyTimer: ReturnType<typeof setInterval> | null = null;
+
+  /**
+   * Set the joystick rates (−9..9 per axis). Call at least every 300 ms while held: if updates
+   * stop for 500 ms (lost touch, frozen tab), the watchdog stops the motors.
+   */
+  setJoystick(az: number, alt: number) {
+    if (!this.driver) return;
+    const was = this.joyActive;
+    this.joy = { az: Math.round(az), alt: Math.round(alt) };
+    this.joyBeat = performance.now();
+    const active = this.joy.az !== 0 || this.joy.alt !== 0;
+    if (active && !was) {
+      // manual driving pauses go-to and tracking
+      if (this.slewing || this.tracking) this.halt();
+      this.joyActive = true;
+      this.joyBeat = performance.now();
+      this.joyTimer = setInterval(() => this.joyTick(), 100);
+    }
+    this.joyTick();
+  }
+
+  releaseJoystick() {
+    this.joy = { az: 0, alt: 0 };
+    this.joyTick();
+  }
+
+  private joyBusy = false;
+  private async joyTick() {
+    const d = this.driver;
+    if (!d || this.joyBusy) return;
+    if (this.joyActive && performance.now() - this.joyBeat > 500) this.joy = { az: 0, alt: 0 }; // watchdog
+    this.joyBusy = true;
+    try {
+      for (const k of ['az', 'alt'] as Axis[]) {
+        if (this.joy[k] !== this.sent[k]) {
+          const r = this.joy[k];
+          await d.move(k, (r < 0 ? -1 : 1) as Dir, Math.abs(r));
+          this.sent[k] = r;
+        }
+      }
+    } catch {
+      /* cancelled by STOP */
+    } finally {
+      this.joyBusy = false;
+    }
+    if (this.joyActive && this.joy.az === 0 && this.joy.alt === 0 && this.sent.az === 0 && this.sent.alt === 0) {
+      this.joyActive = false;
+      if (this.joyTimer) clearInterval(this.joyTimer);
+      this.joyTimer = null;
+    }
+  }
+
+  // ------------------------------------------------------------------ alignment
+  async setHome(): Promise<boolean> {
+    const d = this.driver;
+    if (!d) return false;
+    await this.stop();
+    const ok = await d.setPosition({ az: 0, alt: 0 });
+    if (ok) {
+      this.model = HOME_MODEL;
+      this.enc = { az: 0, alt: 0 };
+    }
+    return ok;
+  }
+
+  /** Record "it's centred" for an alignment target. Returns the new model. */
+  async addAlignStar(name: string, t: Target, keep: Sample[]): Promise<Model | null> {
+    const d = this.driver;
+    if (!d) return null;
+    const f = this.frame();
+    const sky = t.at(f);
+    if (this.sim) this.sim.centerOn(sky); // practice: pretend the child centred it perfectly
+    await this.stop();
+    const enc = await d.getPosition();
+    if (!enc) return null;
+    this.enc = enc;
+    // two stars too close together (or the same one twice) can't fix the tilt: replace instead
+    const kept = keep.filter((k) => sep(k.sky, sky) > 15);
+    const stars = [...kept, { name, sky, enc, t: Date.now() }].slice(-2);
+    this.model = fromSamples(stars);
+    this.startTracking(t);
+    return this.model;
+  }
+
+  /** Experimental check of the variable-rate command: ask for 1°/s on AZM for 4 s and measure. */
+  async testRateCommand(): Promise<string> {
+    const d = this.driver;
+    if (!d || !this.enc) return 'Not connected.';
+    await this.stop();
+    const a = await d.getPosition();
+    const t0 = performance.now();
+    const ok = await d.setRate('az', 3600);
+    await sleep(4000);
+    const b = await d.getPosition();
+    const dt = (performance.now() - t0) / 1000;
+    await this.stop();
+    if (!ok) return 'The motor did not accept the rate command (0x06).';
+    if (!a || !b) return 'No position reading.';
+    const got = dAz(a.az, b.az) / dt;
+    return `Asked for 1.000°/s, measured ${got.toFixed(3)}°/s over ${dt.toFixed(1)} s.`;
+  }
+}
+
+export const mount = new MountController();

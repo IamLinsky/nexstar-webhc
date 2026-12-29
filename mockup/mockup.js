@@ -116,7 +116,7 @@ const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const FILL = Array.from({ length: 1400 }, () => ({ az: rnd() * 360, alt: Math.asin(rnd() * 2 - 1) * R2D, mag: 3.5 + rnd() * 2.8 }));
 
 // ---------------------------------------------------------------- optics (mock)
-const SCOPE = { focal: 660, aperture: 102 };
+const SCOPE = { focal: 1000, aperture: 102 };
 // Eyepieces on hand: H12.5 mm Huygens (came with the scope, AFOV assumed ~40°) and SVBONY SV135 7–21 mm zoom (60° at 7 mm → 40° at 21 mm)
 const H_FL = 12.5;
 const afovFor = (f) => (f === H_FL ? 40 : 40 + ((21 - f) / 14) * 20);
@@ -807,7 +807,7 @@ const ALIGN_STEPS = [
   { t: 'Done', html: () => `
     <h2>All set! 🎉</h2>
     <div class="illus">🌌</div>
-    <p>Pointing accuracy: <b>about 0.3°</b> — that's well inside your 1.3° view.</p>
+    <p>Pointing accuracy: <b>about 0.3°</b> — that's inside your 0.8° view.</p>
     <p>Try one of <b>Tonight's best</b> on the left. Tip: if something isn't quite centred after a go-to, center it with the joystick and press <b>📌 Track this spot</b> on the Drive tab.</p>` },
 ];
 function openAlign(i = 0) {

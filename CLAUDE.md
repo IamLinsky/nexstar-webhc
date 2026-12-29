@@ -5,7 +5,7 @@ Context for Claude Code (or a new contributor) picking up this project.
 ## What this is
 
 **nexstar-webhc** is a browser app that replaces the missing hand controller (HC) of a
-**Celestron NexStar 102GT** (102 mm, 660 mm f/6.5 refractor on a single-arm alt-az GT mount). The
+**Celestron NexStar 102GT** (102 mm, 1000 mm f/9.8 refractor on a single-arm alt-az GT mount). The
 browser talks straight to the mount's two motor controllers over the **AUX bus**, using
 **Web Serial** and a USB-UART adapter (FT232RL module + RJ12 cable into the HC socket).
 
@@ -28,12 +28,22 @@ browser talks straight to the mount's two motor controllers over the **AUX bus**
 | `docs/wiring.md` | RJ12 pinout, meter procedure, FT232RL interface circuits (diodes or 74HC125) |
 | `docs/aux-protocol.md` | AUX bus protocol notes, command table, sources, open questions to verify on hardware |
 | `docs/frontend-plan.md` | **Design source of truth for the real app**: platforms, libraries and data, layout, flows, safety, game controller, storage/offline, architecture, milestones, open questions |
-| `.claude/launch.json` | Preview server config named `static` (Python http.server on port 8000) |
+| `index.html`, `src/main.ts`, `src/ui/` | **The real app** (Phase 3): Vite + TypeScript + Svelte 5. `ui/` holds the components (App, SkyMap, Toolbar, panels, AlignCard, dialogs) |
+| `src/astro/` | `vec.ts` (alt/az vectors, x=east y=north z=up), `sky.ts` (`SkyFrame`: astronomy-engine wrapper, J2000 → alt/az), `pointing.ts` (1- and 2-star alt-az model with altitude index error), unit tests |
+| `src/mount/` | `MountDriver` interface; `auxmount.ts` (real mount over `AuxBus`, STOP jumps the queue), `sim.ts` (SimMount with a hidden random misalignment), `controller.svelte.ts` (polling, go-to fast→slow, tracking, joystick watchdog, STOP) |
+| `src/catalog/` | `data.ts` (d3-celestial stars, constellations and Messier from jsDelivr, cached), `objects.ts` (curated objects with kid facts, planets, eyepieces), `scope.svelte.ts` (telescope presets) |
+| `src/app/` | `store.svelte.ts` (app state), `settings.ts` (localStorage), `safety.ts` (daytime, altitude, Sun along the slew path) |
+| `docs/first-night-app-test.md` | Checklist for the first night with the app |
+| `.claude/launch.json` | Preview configs: `static` (Python http.server on port 8000) and `app` (`npm run dev`, Vite on port 5173) |
 
 ## Running it
 
-There's no build step yet, and no Node is needed for the current code: everything is plain ES
-modules. Web Serial needs a secure context (`https://` or `http://localhost`), and ES modules
+**The app** needs Node (installed: `C:\Program Files\nodejs`). `npm install` once, then
+`npm run dev` and open <http://localhost:5173>. Ctrl+C stops it. `npm test` runs the unit tests
+(Vitest), `npm run check` type-checks, `npm run build` writes `dist/` (base `/nexstar-webhc/` for
+GitHub Pages). The Vite server also serves `tools/`, `tests/` and `mockup/`.
+
+**The test bench, browser tests and mockup** need no build. Web Serial needs a secure context (`https://` or `http://localhost`), and ES modules
 won't load from `file://`, so **serve the repo root over localhost**:
 
 ```powershell
@@ -107,10 +117,10 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
 
 ## Equipment facts
 
-- Scope: 102 mm aperture, 660 mm focal length. Max useful magnification ≈ 204×.
+- Scope: 102 mm aperture, 1000 mm focal length (f/9.8; the 660 mm f/6.5 tube is the 102SLT). Max useful magnification ≈ 204×.
 - Eyepieces (both 1.25"):
-  - **SVBONY SV135 7–21 mm zoom**: AFOV 60° at 7 mm to 40° at 21 mm, 31–94×.
-  - **H12.5 mm Huygens** that came with the scope: AFOV assumed ~40°, 53×.
+  - **SVBONY SV135 7–21 mm zoom**: AFOV 60° at 7 mm to 40° at 21 mm, 48–143×.
+  - **H12.5 mm Huygens** that came with the scope: AFOV assumed ~40°, 80×.
 - No Barlow.
 - Adapter: FT232RL USB-UART module (5V/3.3V jumper) + RJ12 6P6C cable.
 
@@ -138,11 +148,17 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
   Next: positions, manual moves and GoTo per the bring-up checklist; record answers in
   `docs/aux-protocol.md`.
 - **Phase 2** (plan + mockup) is done and agreed in several review rounds.
-- **Phase 3** (next) is the real app, per `docs/frontend-plan.md` §8–9.
-  - Stack: Vite + TypeScript + Svelte 5 + `vite-plugin-pwa`, deployed to GitHub Pages by
-    GitHub Actions.
-  - Node is needed **for development only**, and is not installed on the Windows machine yet:
-    `winget install OpenJS.NodeJS.LTS`. Run `npm run dev` only while working, and stop it after.
+- **Phase 3** (started 2026-12-28) is the real app, per `docs/frontend-plan.md` §8–9. First
+  version for a night test: connect (Web Serial, FTDI picker, practice mode), sky map with real
+  data, 2-star alignment wizard, go-to with countdown and safety checks, tracking, joystick and
+  arrow keys with a watchdog, telescope presets (NexStar 102GT, Draco 62, Draco 62 + reducer).
+  Tested against SimMount only. Not yet: game controller, PWA/offline, Save/Confirm settings,
+  phone layout, light-pollution ranking, GitHub Pages workflow.
+  - Stack: Vite + TypeScript + Svelte 5 (+ `vite-plugin-pwa` later), deployed to GitHub Pages
+    by GitHub Actions (workflow not written yet).
+  - Node is for development only. Run `npm run dev` only while working, and stop it after.
+  - Tracking: default is a small GOTO_SLOW every 2 s (plan B). Variable rate (0x06/0x07,
+    2 bytes, ¼″/s as in libnexstar) is experimental until *Test the rate command* passes.
   - Data comes from open sources at runtime (d3-celestial star/constellation JSON, OpenNGC,
     astronomy-engine) rather than being bundled.
   - Build everything against a simulated mount (SimMount) first.
@@ -151,7 +167,7 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
 
 ## Conventions and gotchas
 
-- **Don't name a folder `aux`.** It's a reserved device name on Windows, and git can't add it.
+- **Don't name a folder or file `aux` (`aux.ts` too).** It's a reserved device name on Windows, and git can't add it.
   That's why the protocol code lives in `src/nexstar/`.
 - Line endings: the repo uses LF (`core.autocrlf false`).
 - **Git remote:** uses an SSH host alias, `git@iamlinsky.github.com:IamLinsky/nexstar-webhc.git`.
