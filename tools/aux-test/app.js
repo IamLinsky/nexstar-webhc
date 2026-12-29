@@ -338,7 +338,8 @@ async function startHold(axis, dir, src) {
     logFailure(e);
     if (e.name === 'CancelledError') return; // a STOP has already gone out
   }
-  if (!r) await failMove(axis);
+  // Only for this same press: a late failure from an earlier press must not stop a new one.
+  if (!r && held.get(axis) === src) await failMove(axis);
 }
 function endHold(axis, src) {
   if (held.get(axis) !== src) return;
