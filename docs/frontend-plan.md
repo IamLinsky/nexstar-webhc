@@ -194,9 +194,14 @@ Pointing model:
    small **Try anyway** link for the grown-up starts the normal go-to.
 3. **3 s or 5 s countdown overlay**, with spoken numbers (Speech Synthesis; the toolbar's sound
    button 🔊 turns the voice off). Cancel or STOP.
-4. Slew: GOTO_FAST to near the target, then GOTO_SLOW for the final approach (Wayne found fast
-   lands ~0.02° short). Poll SLEW_DONE. The map follows the reticle. A card shows a rocket on its way to
-   the object's picture, the seconds left, and "Hands off, it's moving!"
+4. Slew: both axes are sent together. The axis with further to go gets one fast go-to (GOTO_FAST),
+   then a short slow one for the final approach (Wayne found fast lands ~0.02° short). The other gets a fast go-to to a point part-way and then a
+   slow one (GOTO_SLOW) to the target, timed so that both finish together; when its distance is
+   under about a fifth of the other's, it gets a slow go-to alone. Only go-to commands are used,
+   because they end by themselves. Still to check on the mount: both speeds on the up-and-down axis,
+   and whether a second go-to can follow the first on one axis without a pause. Poll SLEW_DONE. The
+   map follows the reticle. A card shows a rocket on its way to the object's picture, the seconds
+   left, and "Hands off, it's moving!"
 5. On arrival, tracking starts automatically and a card stays until it is answered: the simulated
    eyepiece view, "Look in the little eyepiece. Don't touch, just look.", **I saw it! ⭐** (a star on the
    tile and in the list for tonight, and the next tile as a suggestion) and **I can't see it** (help

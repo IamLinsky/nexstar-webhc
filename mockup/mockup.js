@@ -892,16 +892,24 @@ function showMove(s, done = 0) {
   $('mvSecs').textContent = Math.ceil((1 - done) * s.secs);
   $('moveCard').style.setProperty('--done', `${done * 100}%`);
 }
-// About what the real mount does on a fast go-to (docs/aux-protocol.md; measured on one axis only).
-const SLEW_SPEED = 2.7; // degrees per second, on each axis
+// The mount's two go-to speeds, in degrees per second (docs/aux-protocol.md; both measured on the sideways axis only).
+const SLEW_FAST = 2.7; // a fast go-to: 40° in 15 s
+const SLEW_SLOW = 0.49; // a slow go-to: 10° in 20.5 s
+// Seconds an axis runs fast before it goes on slowly, to turn d degrees in secs seconds. 0: slow all the way.
+const fastSecs = (d, secs) => Math.max(0, (Math.abs(d) - SLEW_SLOW * secs) / (SLEW_FAST - SLEW_SLOW));
+// Degrees an axis has turned, t seconds into a go-to of d degrees that runs fast for the first tf seconds.
+const axisAt = (d, tf, t) => Math.sign(d) * Math.min(Math.abs(d), SLEW_FAST * Math.min(t, tf) + SLEW_SLOW * Math.max(0, t - tf));
 function slewTo(o) {
   cancelSlew(); // a new go-to replaces the one in progress…
   releaseStick(); // …and takes over from the stick
   const from = { ...state.scope };
   const daz = ((o.az - from.az + 540) % 360) - 180;
   const dalt = o.alt - from.alt;
-  // both axes run at once, so the longer way decides how long it takes
-  const dur = Math.max(800, Math.max(Math.abs(daz), Math.abs(dalt)) / SLEW_SPEED * 1000);
+  // The longer way runs fast throughout and decides how long it takes. The other axis slows down
+  // part-way (or is slow from the start), so that both move all the way and finish together.
+  const secs = Math.max(Math.abs(daz), Math.abs(dalt)) / SLEW_FAST;
+  const tfAz = fastSecs(daz, secs), tfAlt = fastSecs(dalt, secs);
+  const dur = Math.max(800, secs * 1000);
   const t0 = performance.now();
   state.slewing = { cancel: false, to: o, secs: dur / 1000 };
   const s = state.slewing;
@@ -910,9 +918,9 @@ function slewTo(o) {
   (function step(t) {
     if (s.cancel) return;
     // t can be a little before t0 in the first frame
-    const k = Math.max(0, Math.min(1, (t - t0) / dur)), gone = k * dur / 1000 * SLEW_SPEED;
-    const turned = (d) => (k === 1 ? d : Math.sign(d) * Math.min(Math.abs(d), gone)); // each axis stops when it is there
-    state.scope = { az: (from.az + turned(daz) + 360) % 360, alt: from.alt + turned(dalt) };
+    const k = Math.max(0, Math.min(1, (t - t0) / dur));
+    const turned = (d, tf) => (k === 1 ? d : axisAt(d, tf, k * dur / 1000)); // from the time alone, so a slow frame can't overshoot
+    state.scope = { az: (from.az + turned(daz, tfAz) + 360) % 360, alt: from.alt + turned(dalt, tfAlt) };
     showMove(s, k);
     if (state.follow === 'scope') { state.az = state.scope.az; state.alt = state.scope.alt; }
     draw();
