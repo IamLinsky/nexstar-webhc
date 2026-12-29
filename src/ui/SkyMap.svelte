@@ -51,6 +51,7 @@
       altLimit: app.settings.altLimit,
       alignTarget: app.align?.target?.o ?? null,
       alignTargets: app.alignTargets,
+      practiceTrue: mount.status === 'sim' ? mount.practiceTrueSky : null,
     });
     app.mapCentre = { az: view.az, alt: view.alt };
     fovText = view.fov < 10 ? `${view.fov.toFixed(1)}°` : `${Math.round(view.fov)}°`;
@@ -191,10 +192,17 @@
     resize();
     window.addEventListener('resize', resize);
     // the sky turns and the telescope moves: redraw a few times a second
-    const timer = setInterval(redraw, 250);
+    // smooth while the telescope moves (every frame), otherwise a few times a second
+    let last = 0, loop = 0;
+    const frame = (t: number) => {
+      const moving = !!(mount.slewing || mount.joyActive);
+      if (moving || t - last > 250) { last = t; draw(); }
+      loop = requestAnimationFrame(frame);
+    };
+    loop = requestAnimationFrame(frame);
     return () => {
       window.removeEventListener('resize', resize);
-      clearInterval(timer);
+      cancelAnimationFrame(loop);
     };
   });
 

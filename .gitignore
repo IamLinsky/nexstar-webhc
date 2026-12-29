@@ -4,3 +4,5 @@ Thumbs.db
 *.log
 .claude/settings.local.json
 dist/
+.env.local
+.env.*.local

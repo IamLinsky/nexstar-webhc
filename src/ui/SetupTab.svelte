@@ -6,13 +6,15 @@
   import { azOffset } from '../astro/pointing';
   import { TELESCOPES, epChoices, type Eyepiece } from '../catalog/objects';
   import { SKY_LEVELS, type SkyKey } from '../catalog/advisor';
+  import { LP_CREDIT } from '../catalog/lightpollution';
+  import { envKey } from '../catalog/weather';
   import type { Settings } from '../app/settings';
 
-  type Draft = Pick<Settings, 'telescope' | 'eyepieces' | 'sky' | 'showLines' | 'showNames' | 'altLimit' | 'countdown' | 'trackMode'>;
+  type Draft = Pick<Settings, 'telescope' | 'eyepieces' | 'sky' | 'showLines' | 'showNames' | 'altLimit' | 'countdown' | 'trackMode' | 'pirateKey'>;
   const pick = (s: Settings): Draft =>
     structuredClone({
       telescope: s.telescope, eyepieces: $state.snapshot(s.eyepieces) as Eyepiece[], sky: s.sky, showLines: s.showLines,
-      showNames: s.showNames, altLimit: s.altLimit, countdown: s.countdown, trackMode: s.trackMode,
+      showNames: s.showNames, altLimit: s.altLimit, countdown: s.countdown, trackMode: s.trackMode, pirateKey: s.pirateKey,
     });
   let draft = $state<Draft>(pick(app.settings));
   let confirming = $state(false);
@@ -25,12 +27,15 @@
       out.push({ name: 'Telescope', from: TELESCOPES.find((t) => t.id === s.telescope)?.name ?? '', to: TELESCOPES.find((t) => t.id === draft.telescope)?.name ?? '' });
     for (const e of s.eyepieces) if (!draft.eyepieces.some((d) => d.id === e.id)) out.push({ name: e.name, from: 'on the list', to: 'removed' });
     for (const e of draft.eyepieces) if (!s.eyepieces.some((d) => d.id === e.id)) out.push({ name: e.name, from: 'not on the list', to: 'added' });
-    if (draft.sky !== s.sky) out.push({ name: 'Sky darkness', from: SKY_LEVELS[s.sky].name, to: SKY_LEVELS[draft.sky].name });
+    const skyName = (k: Draft['sky']) => (k === 'auto' ? 'Automatic' : SKY_LEVELS[k].name);
+    if (draft.sky !== s.sky) out.push({ name: 'Sky darkness', from: skyName(s.sky), to: skyName(draft.sky) });
     if (draft.showLines !== s.showLines) out.push({ name: 'Constellation lines', from: onOff(s.showLines), to: onOff(draft.showLines) });
     if (draft.showNames !== s.showNames) out.push({ name: 'Names', from: onOff(s.showNames), to: onOff(draft.showNames) });
     if (draft.altLimit !== s.altLimit) out.push({ name: 'Lowest height', from: `${s.altLimit}°`, to: `${draft.altLimit}°` });
     if (draft.countdown !== s.countdown) out.push({ name: 'Countdown', from: `${s.countdown} s`, to: `${draft.countdown} s` });
     if (draft.trackMode !== s.trackMode) out.push({ name: 'Moving', from: TRACK[s.trackMode], to: TRACK[draft.trackMode] });
+    const masked = (k: string) => (k ? `…${k.slice(-4)}` : 'none');
+    if (draft.pirateKey.trim() !== s.pirateKey) out.push({ name: 'Weather API key', from: masked(s.pirateKey), to: masked(draft.pirateKey.trim()) });
     return out;
   });
   $effect(() => {
@@ -39,6 +44,7 @@
 
   function save() {
     if (!confirming) return (confirming = true);
+    draft.pirateKey = draft.pirateKey.trim();
     Object.assign(app.settings, structuredClone($state.snapshot(draft)));
     app.save();
     draft = pick(app.settings);
@@ -155,9 +161,22 @@
     <label class="row"><input type="checkbox" bind:checked={draft.showNames} /> Names</label>
     <label class="stack">How dark is your sky?
       <select bind:value={draft.sky}>
+        <option value="auto">Automatic, from the light-pollution atlas</option>
         {#each Object.entries(SKY_LEVELS) as [k, v] (k)}<option value={k as SkyKey}>{v.name} (Bortle {v.bortle})</option>{/each}
       </select></label>
-    <p class="dim small">Used to rank Tonight's best and to warn when something will be too faint. Automatic, from a light-pollution map for your location, comes later.</p>
+    <p class="dim small">
+      {#if app.lp}Atlas at your location: <b>{app.lp.name}</b>, {app.lp.sqm.toFixed(1)} mag/arcsec² (light pollution {app.lp.ratio.toFixed(2)} × natural).
+      {:else if app.lpError}Atlas not available ({app.lpError}): Automatic assumes a suburban sky.{:else}Reading the atlas…{/if}
+      Choose a setting by hand at a dark site, or if it looks wrong. It ranks Tonight's best and warns when something will be too faint.
+    </p>
+    <p class="dim small">{LP_CREDIT}.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Cloud forecast</legend>
+    <label class="stack">Pirate Weather API key
+      <input type="password" autocomplete="off" spellcheck="false" bind:value={draft.pirateKey} placeholder={envKey() ? 'using the key built into this site' : 'paste your key'} /></label>
+    <p class="dim small">Free at pirateweather.net. The key stays in this browser on this computer; it isn't uploaded anywhere except with the forecast requests to Pirate Weather.</p>
   </fieldset>
 
   <fieldset>

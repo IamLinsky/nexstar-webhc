@@ -98,6 +98,10 @@
   $effect(() => {
     document.body.classList.toggle('night', app.night);
   });
+  // a go-to puts the map on the telescope, so you can watch it move
+  $effect(() => {
+    if (mount.slewing && app.follow !== 'scope') map?.setFollow('scope');
+  });
   // the card after STOP goes once the telescope has something new to do, or the connection is gone
   $effect(() => {
     if (app.resume && (mount.slewing || mount.tracking || mount.joyActive || !mount.connected)) app.resume = null;

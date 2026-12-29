@@ -73,6 +73,7 @@
   }
 
   function choose(o: SkyObject) {
+    arrivedFor = null;
     app.align = { ...a, target: { o } };
     app.showOnMap(o);
   }
@@ -83,6 +84,12 @@
     app.align = { ...a, target: null, skipped: [...(a.skipped ?? []), o.id] };
   }
 
+  // "Go there" is done once it has arrived, until another target is picked or the telescope is driven
+  let arrivedFor = $state<string | null>(null);
+  $effect(() => {
+    if (mount.joyActive) arrivedFor = null;
+  });
+
   function goThere() {
     const o = a.target?.o;
     if (!o) return;
@@ -91,6 +98,7 @@
     if (!chk.ok) return app.say(chk.why, 'warn');
     app.withCountdown(`Going to ${o.name}`, async () => {
       if (await mount.goto(app.targetFor(o))) {
+        arrivedFor = o.id;
         app.panel = 'drive';
         app.say(`Arrived near ${o.name}. Centre it with the finder and the joystick.`);
       }
@@ -182,14 +190,14 @@
         <p class="dim small">{a.stars.length === 0 ? 'The first go-to is rough and may stop to one side. Use the red-dot finder, then the eyepiece, and the joystick at a slow speed to centre it.' : 'It should land close now. Centre it at a slow speed.'}</p>
       {/if}
       <div class="actions">
-        <button class="big go" disabled={!!mount.slewing} onclick={goThere}>Go there</button>
+        <button class="big go" disabled={!!mount.slewing || arrivedFor === t.id} onclick={goThere}>{arrivedFor === t.id ? 'It went there' : 'Go there'}</button>
         <button class="big go" disabled={working || !!mount.slewing} onclick={centred}>It's centred</button>
         <div class="row gap">
           <button class="secondary" disabled={!!mount.slewing} onclick={hidden}>Can't see it (hidden)</button>
           {#if a.stars.length === 1}<button class="secondary" onclick={close}>Skip</button>{/if}
         </div>
       </div>
-      {#if mount.status === 'sim'}<p class="dim small">Practice: "It's centred" pretends it was centred perfectly.</p>{/if}
+      {#if mount.status === 'sim'}<p class="dim small">Practice: the dashed red circle shows where the pretend telescope really points (as the eyepiece would). Centre the target in it with the joystick, then press "It's centred".</p>{/if}
     {/if}
   {:else}
     {@const w = widestEyepiece()}

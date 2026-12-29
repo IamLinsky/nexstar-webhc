@@ -82,6 +82,6 @@
     <button disabled={!mount.connected} onclick={() => { menu = null; onPointHere(); }}>
       <span>🎯 Point telescope here<br /><span class="dim small">{app.follow === 'free' ? 'map centre' : mount.trackPaused ? `resume ${mount.trackPaused.name}` : 'track where it points'}</span></span>
     </button>
-    <button disabled={!mount.tracking} onclick={() => { menu = null; mount.pauseTracking(); }}>⏸ Pause tracking</button>
+    <button disabled={!mount.tracking} onclick={async () => { menu = null; const t = mount.tracking; await mount.stop(); if (t) app.resume = { t, goto: false }; }}>⏸ Pause tracking</button>
   </div>
 {/if}

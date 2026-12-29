@@ -319,3 +319,18 @@ body:has(.backbtn) #mapctl { bottom: 76px; }
 /* keep the bottom cards clear of the wide Back button, and messages above the cards */
 body:has(.backbtn) :is(.resume, .movecard) { bottom: 80px; }
 body:has(.resume) .toast, body:has(.movecard) .toast { bottom: 172px; }
+
+/* the joystick and arrow buttons never select or drag */
+.joy, .joy *, .arrowpad, .arrowpad * { user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+.joy .jl { pointer-events: none; }
+/* one panel at a time on the left: the alignment card replaces the object list */
+body:has(#aligncard) #left { visibility: hidden; }
+
+/* ---------- cloud forecast ---------- */
+.weather { display: block; width: calc(100% - 8px); margin: 6px 4px 0; text-align: left; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.wx-hours { display: flex; gap: 4px; margin-top: 6px; }
+.wx-h { flex: 1; text-align: center; }
+.wx-bar { height: 26px; display: flex; align-items: flex-end; background: rgba(255,255,255,.05); border-radius: 4px; overflow: hidden; }
+.wx-bar > div { width: 100%; background: rgba(190,200,220,.65); }
+.wx-bar > div.wet { background: #6fa8ff; }
+.wx-t { font-size: 10px; color: var(--dim); margin-top: 2px; }

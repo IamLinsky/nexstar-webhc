@@ -3,7 +3,8 @@
   import { SkyFrame, moonPhaseName } from '../astro/sky';
   import { compass } from '../astro/vec';
   import { position, type ObjType, type SkyObject } from '../catalog/objects';
-  import { SKY_LEVELS, seeing } from '../catalog/advisor';
+  import { seeing } from '../catalog/advisor';
+  import WeatherCard from './WeatherCard.svelte';
 
   let { onShow }: { onShow: (o: SkyObject) => void } = $props();
 
@@ -16,7 +17,7 @@
   const rows = $derived.by(() => {
     void tick;
     const f = new SkyFrame(new Date(), app.site);
-    const sky = app.settings.sky;
+    const sky = app.sky;
     return app.objects.map((o) => ({ o, p: position(o, f), s: seeing(o, f, sky) }));
   });
   const moon = $derived.by(() => {
@@ -60,8 +61,9 @@
     {/each}
   </div>
   <button class="skycond" title="How dark is the sky tonight? (set in Setup)" onclick={() => (app.panel = 'setup')}>
-    <b>{SKY_LEVELS[app.settings.sky].name}</b> · Moon {moon.illum}% lit, {moon.up ? 'up' : 'down'} <span class="dim">({moon.name.toLowerCase()})</span>
+    <b>{app.sky.name}</b> · Moon {moon.illum}% lit, {moon.up ? 'up' : 'down'} <span class="dim">({moon.name.toLowerCase()})</span>
   </button>
+  <WeatherCard />
   {#if app.dataError}<div class="err">{app.dataError}</div>{:else if !app.data}<div class="loading">Loading stars and objects…</div>{/if}
 
   {#if !q && best.length}

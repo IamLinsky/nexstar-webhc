@@ -24,6 +24,7 @@ export type DrawState = {
   altLimit: number;
   alignTarget: SkyObject | null;
   alignTargets: SkyObject[];
+  practiceTrue?: AltAz | null; // practice mode: where the pretend telescope really points
 };
 
 const C = {
@@ -76,10 +77,10 @@ export class SkyRenderer {
     this.basis = { f, r, u, scale };
   }
 
-  projectV(p: Vec3): [number, number] | null {
+  projectV(p: Vec3, limit = -0.3): [number, number] | null {
     const b = this.basis;
     const d = dot(p, b.f);
-    if (d < -0.3) return null;
+    if (d < limit) return null;
     const k = 2 / (1 + d);
     return [this.CX + k * dot(p, b.r) * b.scale, this.CY - k * dot(p, b.u) * b.scale];
   }
@@ -233,12 +234,16 @@ export class SkyRenderer {
       ctx.fillStyle = C.sun; ctx.fillText('☀ Sun: never look!', sp[0] + 14, sp[1] - 12);
     }
 
-    // ground + horizon
+    // ground + horizon: everything below the horizon, down to straight below, in bands (points far
+    // behind the view still project, just far off screen, so no gap shows at the bottom)
     ctx.fillStyle = C.ground;
-    for (let az = 0; az < 360; az += 4) {
-      const q = [this.project({ az, alt: 0 }), this.project({ az: az + 4.5, alt: 0 }), this.project({ az: az + 4.5, alt: -45 }), this.project({ az, alt: -45 })];
-      if (q.some((v) => !v)) continue;
-      ctx.beginPath(); ctx.moveTo(...q[0]!); for (const v of q.slice(1)) ctx.lineTo(...v!); ctx.fill();
+    const gp = (az: number, alt: number) => this.projectV(vec(az, alt), -0.97);
+    for (const [hi, lo] of [[0, -30], [-30, -60], [-60, -89.9]]) {
+      for (let az = 0; az < 360; az += 4) {
+        const q = [gp(az, hi), gp(az + 4.5, hi), gp(az + 4.5, lo), gp(az, lo)];
+        if (q.some((v) => !v)) continue;
+        ctx.beginPath(); ctx.moveTo(...q[0]!); for (const v of q.slice(1)) ctx.lineTo(...v!); ctx.closePath(); ctx.fill();
+      }
     }
     this.curve(0, C.horizon, 2, []);
     this.curve(s.altLimit, 'rgba(240,168,58,0.4)', 1, [6, 6]);
@@ -288,6 +293,16 @@ export class SkyRenderer {
       }
     }
     if (s.scope) this.drawScope(s, rFov);
+    // practice mode: the "real" view, as the eyepiece would show it (dashed red, labelled)
+    if (s.practiceTrue) {
+      const p = this.project(s.practiceTrue);
+      if (p) {
+        ctx.strokeStyle = C.scope; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.arc(p[0], p[1], rFov, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
+        ctx.font = '11px system-ui, sans-serif'; ctx.fillStyle = C.scope;
+        ctx.fillText('real view (practice)', p[0] + rFov + 6, p[1] + rFov + 10);
+      }
+    }
   }
 
   private curve(alt: number, color: string, width: number, dash: number[]) {

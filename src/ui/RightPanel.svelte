@@ -29,7 +29,7 @@
   // how well it shows tonight: a note only, "Go to it" still goes
   const faint = $derived.by(() => {
     void tick;
-    return sel ? seeing(sel, new SkyFrame(new Date(), app.site), app.settings.sky).why : '';
+    return sel ? seeing(sel, new SkyFrame(new Date(), app.site), app.sky).why : '';
   });
 
   function goto() {
@@ -101,6 +101,7 @@
       <input class="bigslider" type="range" min="1" max="9" step="1" bind:value={app.settings.topSpeed} onchange={() => app.save()} aria-label="Top speed" />
       <div class="dim small">Speed {app.settings.topSpeed} of 9. {SPEED_HINT[speedWord(app.settings.topSpeed)]}</div>
     </div>
+    <label class="row small"><input type="checkbox" bind:checked={app.settings.autoResume} onchange={() => app.save()} /> Automatically resume tracking after a move</label>
     <div class="fixbox">
       <div><b>Found something with the stick?</b></div>
       <div class="dim small">Keep it in the middle of the view while the sky turns.</div>

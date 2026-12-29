@@ -42,6 +42,8 @@ export const SKY_LEVELS = {
   dark: { name: 'Very dark sky', bortle: 1, pen: 0.05 },
 } as const;
 export type SkyKey = keyof typeof SKY_LEVELS;
+/** The sky in use: a name and the penalty for faint objects (from the atlas, or the manual setting). */
+export type SkyNow = { name: string; pen: number; detail?: string };
 
 /**
  * How much city light and moonlight wash an object out: 0 = not at all (Moon, planets, stars),
@@ -58,12 +60,12 @@ export function sensitivity(o: SkyObject): number {
 export type Seeing = { score: number; loss: number; why: string };
 
 /** Score = wow × (1 − sensitivity × sky penalty). The penalty is sky darkness plus the Moon. */
-export function seeing(o: SkyObject, f: SkyFrame, sky: SkyKey): Seeing {
+export function seeing(o: SkyObject, f: SkyFrame, sky: SkyNow): Seeing {
   const moon = f.body('Moon');
   const moonUp = moon.alt > 0 ? moon.illum ?? 0 : 0;
   const p = position(o, f);
   const near = o.type !== 'moon' && moonUp ? Math.max(0, 1 - sep(p, moon) / 35) : 0;
-  const pen = Math.min(1, SKY_LEVELS[sky].pen + 0.2 * moonUp + 0.5 * near * moonUp);
+  const pen = Math.min(1, sky.pen + 0.2 * moonUp + 0.5 * near * moonUp);
   const loss = sensitivity(o) * pen;
   let why = '';
   if (loss > 0.6) why = near > 0.3 ? 'Moon too close tonight' : "Too faint with tonight's sky";

@@ -31,6 +31,7 @@
   }
   function down(e: PointerEvent) {
     if (!mount.connected) return app.say('Connect the telescope (or Practice) first.');
+    e.preventDefault(); // no text selection or dragging
     pad!.setPointerCapture(e.pointerId);
     held = true;
     at(e);
@@ -52,6 +53,7 @@
   let arrowBeat: ReturnType<typeof setInterval> | null = null;
   function arrowDown(e: PointerEvent, ax: number, ay: number) {
     if (!mount.connected) return app.say('Connect the telescope (or Practice) first.');
+    e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     const s = () => mount.setJoystick(ax * app.settings.topSpeed, ay * app.settings.topSpeed);
     s();

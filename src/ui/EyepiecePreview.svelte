@@ -17,7 +17,7 @@
   const f = $derived(app.settings.eyepiece);
   const nums = $derived(epNumbers(f));
   const rec = $derived(eyepieceFor(o));
-  const loss = $derived(seeing(o, new SkyFrame(new Date(), app.site), app.settings.sky).loss);
+  const loss = $derived(seeing(o, new SkyFrame(new Date(), app.site), app.sky).loss);
   const planetTimes = $derived.by(() => {
     const sz = (o.sizeArcmin / 60) * (PREVIEW / nums.tfov);
     const r = Math.max(1.5, (sz * PLANET_ZOOM) / 2);

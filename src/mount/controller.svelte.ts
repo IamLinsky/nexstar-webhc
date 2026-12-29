@@ -55,8 +55,33 @@ export class MountController {
     return new SkyFrame(at, this.site);
   }
   /** Where the telescope points in the sky (apparent), via the pointing model. */
+  /** Practice mode only: where the pretend telescope really points (its hidden tripod error included). */
+  get practiceTrueSky(): AltAz | null {
+    const e = this.encNow();
+    return this.sim && e ? encToSky(this.sim.truth, e) : null;
+  }
+
   get scopeSky(): AltAz | null {
-    return this.enc ? encToSky(this.model, this.enc) : null;
+    const e = this.encNow();
+    return e ? encToSky(this.model, e) : null;
+  }
+
+  // Between position reads, carry the motion on (up to 0.6 s) so the map moves smoothly.
+  private encVel = { az: 0, alt: 0 };
+  private encT = 0;
+  private setEnc(p: AltAz) {
+    const now = performance.now(), prev = this.enc, dt = (now - this.encT) / 1000;
+    if (prev && dt > 0.05 && dt < 2) this.encVel = { az: dAz(prev.az, p.az) / dt, alt: (p.alt - prev.alt) / dt };
+    else this.encVel = { az: 0, alt: 0 };
+    this.enc = p;
+    this.encT = now;
+  }
+  encNow(): AltAz | null {
+    const e = this.enc;
+    if (!e) return null;
+    const dt = Math.min(0.6, (performance.now() - this.encT) / 1000);
+    if (!this.slewing && !this.joyActive) return e;
+    return { az: (e.az + this.encVel.az * dt + 360) % 360, alt: e.alt + this.encVel.alt * dt };
   }
 
   // ------------------------------------------------------------------ connection
@@ -95,7 +120,8 @@ export class MountController {
       this.enc = null;
       this.onEvent(`Telescope disconnected: ${why}. Turn the telescope's power off if it is still moving.`, 'error');
     };
-    this.pollTimer = setInterval(() => this.poll(), 500);
+    // practice mode is free to poll often (no bus), so its movement on the map is smooth
+    this.pollTimer = setInterval(() => this.poll(), m.kind === 'sim' ? 100 : 400);
     this.poll();
   }
 
@@ -121,7 +147,7 @@ export class MountController {
     try {
       const p = await d.getPosition();
       if (p) {
-        this.enc = p;
+        this.setEnc(p);
         this.fails = 0;
         if (!this.answering) this.onEvent('The telescope is answering again.');
         this.answering = true;
@@ -221,7 +247,7 @@ export class MountController {
       const p = await d.getPosition();
       if (my !== this.op) return;
       if (!p) throw new Error('no position from the motors');
-      this.enc = p;
+      this.setEnc(p);
       const e = this.clampEnc(skyToEnc(this.model, t.at(this.frame())));
       const daz = dAz(p.az, e.az), dalt = e.alt - p.alt;
       const dist = Math.max(Math.abs(daz), Math.abs(dalt));
@@ -320,6 +346,9 @@ export class MountController {
 
   // ------------------------------------------------------------------ joystick
   private joy = { az: 0, alt: 0 }; // signed rates −9..9
+  private preDrive: Target | null = null; // what it was following before the stick took over
+  /** Called when manual driving ends, with what it was following before (or null). */
+  onDriveEnd: (prev: Target | null) => void = () => {};
   private sent = { az: 0, alt: 0 };
   private joyBeat = 0;
   private joyTimer: ReturnType<typeof setInterval> | null = null;
@@ -335,7 +364,8 @@ export class MountController {
     this.joyBeat = performance.now();
     const active = this.joy.az !== 0 || this.joy.alt !== 0;
     if (active && !was) {
-      // manual driving pauses go-to and tracking
+      // manual driving pauses go-to and tracking; remember what it was following
+      this.preDrive = this.tracking;
       if (this.slewing || this.tracking) this.halt();
       this.joyActive = true;
       this.joyBeat = performance.now();
@@ -372,6 +402,9 @@ export class MountController {
       this.joyActive = false;
       if (this.joyTimer) clearInterval(this.joyTimer);
       this.joyTimer = null;
+      const prev = this.preDrive;
+      this.preDrive = null;
+      this.onDriveEnd(prev);
     }
   }
 
@@ -394,7 +427,6 @@ export class MountController {
     if (!d) return null;
     const f = this.frame();
     const sky = t.at(f);
-    if (this.sim) this.sim.centerOn(sky); // practice: pretend the child centred it perfectly
     await this.stop();
     const enc = await d.getPosition();
     if (!enc) return null;

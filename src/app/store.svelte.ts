@@ -1,5 +1,7 @@
 // App-wide state shared by the components (Svelte 5 runes).
 import { loadSkyData, type SkyData } from '../catalog/data';
+import { SKY_LEVELS, type SkyNow } from '../catalog/advisor';
+import { lpAt, type LpReading } from '../catalog/lightpollution';
 import { buildObjects, epChoices, position, setEyepieces, setTelescope, type SkyObject } from '../catalog/objects';
 import type { Sample } from '../astro/pointing';
 import type { Site } from '../astro/sky';
@@ -39,6 +41,31 @@ class Store {
   /** Map centre, written by the sky view (for "Point telescope here" in Free mode). */
   mapCentre = $state({ az: 180, alt: 45 });
 
+  /** Light pollution at the location, from the atlas (null until read, or if it can't be). */
+  lp = $state.raw<LpReading | null>(null);
+  lpError = $state('');
+  /** The sky darkness in use: the atlas reading when Setup says Automatic, else the manual choice. */
+  get sky(): SkyNow {
+    const k = this.settings.sky;
+    if (k !== 'auto') return { name: SKY_LEVELS[k].name, pen: SKY_LEVELS[k].pen };
+    if (this.lp) return { name: this.lp.name, pen: this.lp.pen, detail: `${this.lp.sqm.toFixed(1)} mag/arcsec², from the light-pollution atlas` };
+    return { name: SKY_LEVELS.suburb.name, pen: SKY_LEVELS.suburb.pen, detail: 'assumed until the atlas is read' };
+  }
+  private lpFor = '';
+  /** Read the atlas for the current location (once per location). */
+  async readLp() {
+    const s = this.site, key = `${s.lat.toFixed(3)},${s.lon.toFixed(3)}`;
+    if (key === this.lpFor) return;
+    this.lpFor = key;
+    try {
+      this.lp = await lpAt(s.lat, s.lon);
+      this.lpError = '';
+    } catch (e) {
+      this.lp = null;
+      this.lpError = (e as Error).message;
+    }
+  }
+
   get site(): Site {
     return this.settings.site ?? DEFAULT_SITE;
   }
@@ -51,6 +78,7 @@ class Store {
     mount.site = this.site;
     mount.altLimit = this.settings.altLimit;
     mount.trackMode = this.settings.trackMode;
+    this.readLp();
   }
 
   say(text: string, kind: 'info' | 'warn' | 'error' = 'info') {
@@ -100,6 +128,14 @@ export const app = new Store();
 export function boot() {
   app.save(); // push settings into the mount controller
   mount.onEvent = (msg, kind) => app.say(msg, kind);
+  // after driving: back to tracking (the nudged spot) if that's switched on, else offer it on the card
+  mount.onDriveEnd = (prev) => {
+    if (!prev || !mount.connected) return;
+    if (app.settings.autoResume) {
+      mount.trackHere(prev.name);
+      app.say(`Tracking again: ${prev.name}.`);
+    } else app.resume = { t: prev, goto: false };
+  };
   setInterval(() => (app.now = new Date()), 1000);
   loadSkyData()
     .then((d) => {
