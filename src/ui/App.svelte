@@ -13,6 +13,8 @@
   import AlignCard from './AlignCard.svelte';
   import MoveCard from './MoveCard.svelte';
   import ResumeCard from './ResumeCard.svelte';
+  import { pad } from '../app/gamepad.svelte';
+  import { epChoices, epLabel } from '../catalog/objects';
 
   let map: SkyMap;
 
@@ -88,6 +90,19 @@
 
   onMount(() => {
     app.showOnMap = (o) => map.showObject(o);
+    // game controller: the same actions as the screen and keyboard
+    pad.start({
+      track: () => pointHere(),
+      stop: () => estop(),
+      zoom: (k) => { if (app.follow === 'scope') map.zoom(k); },
+      eyepiece: (dir) => {
+        const fs = epChoices().map((c) => c.f);
+        const i = fs.indexOf(app.settings.eyepiece);
+        const next = fs[Math.max(0, Math.min(fs.length - 1, (i < 0 ? fs.length - 1 : i) - dir))];
+        if (next && next !== app.settings.eyepiece) { app.settings.eyepiece = next; app.save(); app.say(`Eyepiece: ${epLabel(next)}`); }
+      },
+      topSpeed: () => app.settings.topSpeed,
+    });
     boot();
     if (!app.settings.site) app.dialog = 'location';
     const vis = () => document.hidden && onBlur();

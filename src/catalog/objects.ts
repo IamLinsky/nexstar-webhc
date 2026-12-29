@@ -95,7 +95,7 @@ const MESSIER_TYPE: Record<string, ObjType> = {
 const ICON: Record<ObjType, string> = { moon: '🌔', planet: '🪐', star: '⭐', cluster: '✨', nebula: '☁️', galaxy: '🌀', other: '•' };
 
 /** Build the full pickable list. Curated entries win over catalogue duplicates. */
-export function buildObjects(data: SkyData | null): SkyObject[] {
+export function buildObjects(data: SkyData | null, ngc: SkyObject[] = []): SkyObject[] {
   const out = [...CURATED];
   const have = new Set(out.map((o) => o.cat ?? o.name));
   const names = new Set(out.map((o) => o.name.toLowerCase()));
@@ -109,6 +109,9 @@ export function buildObjects(data: SkyData | null): SkyObject[] {
     out.push({ id: `hip${s.hip}`, name: s.name, type: 'star', icon: '⭐', con: s.con, ra: s.ra, dec: s.dec, mag: s.mag, sizeArcmin: 0, wow: 2,
       fact: `A bright star in ${s.con}.` });
   }
+  // the rest of the bright deep sky (OpenNGC), minus what's already in
+  const cats = new Set(out.map((o) => o.cat).filter(Boolean));
+  for (const o of ngc) if (!cats.has(o.cat) && !names.has(o.name.toLowerCase())) out.push(o);
   return out;
 }
 
@@ -123,8 +126,9 @@ export const MIN_APART = 40; // degrees between the two alignment targets, on th
  * than MIN_APART from the first stay in the list with ok = false and the reason; the rest come
  * closest-to-90°-apart first.
  */
-export function alignCandidates(objs: SkyObject[], f: SkyFrame, opts: { first?: AltAz | null; firstName?: string; skipped?: string[]; altLimit?: number } = {}): AlignChoice[] {
-  const { first = null, firstName = '', skipped = [], altLimit = 10 } = opts;
+export function alignCandidates(objs: SkyObject[], f: SkyFrame, opts: { first?: AltAz | null; firstName?: string; skipped?: string[]; altLimit?: number; sunZone?: number } = {}): AlignChoice[] {
+  const { first = null, firstName = '', skipped = [], altLimit = 10, sunZone = 45 } = opts;
+  const sun = f.body('Sun');
   const sepTo = (a: AltAz, b: AltAz) => {
     const r = Math.PI / 180;
     const c = Math.sin(a.alt * r) * Math.sin(b.alt * r) + Math.cos(a.alt * r) * Math.cos(b.alt * r) * Math.cos((a.az - b.az) * r);
@@ -137,8 +141,10 @@ export function alignCandidates(objs: SkyObject[], f: SkyFrame, opts: { first?: 
     .map(({ o, p }) => {
       const apart = first ? sepTo(first, p) : 180;
       const used = !!first && o.name === firstName;
-      const ok = !used && apart >= MIN_APART;
-      return { o, p, ok, why: used ? 'used as the first target' : ok ? '' : `only ${Math.round(apart)}° from the first`, apart };
+      const nearSun = sun.alt > -18 && sepTo(sun, p) < sunZone; // the go-to would refuse it
+      const ok = !used && !nearSun && apart >= MIN_APART;
+      const why = used ? 'used as the first target' : nearSun ? 'too close to the Sun' : ok ? '' : `only ${Math.round(apart)}° from the first`;
+      return { o, p, ok, why, apart };
     })
     .sort((a, b) =>
       Number(b.ok) - Number(a.ok) ||

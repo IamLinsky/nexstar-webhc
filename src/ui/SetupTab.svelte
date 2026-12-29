@@ -8,6 +8,7 @@
   import { SKY_LEVELS, type SkyKey } from '../catalog/advisor';
   import { LP_CREDIT } from '../catalog/lightpollution';
   import { envKey } from '../catalog/weather';
+  import { NGC_CREDIT } from '../catalog/openngc';
   import type { Settings } from '../app/settings';
 
   type Draft = Pick<Settings, 'telescope' | 'eyepieces' | 'sky' | 'showLines' | 'showNames' | 'altLimit' | 'countdown' | 'trackMode' | 'pirateKey'>;
@@ -169,7 +170,7 @@
       {:else if app.lpError}Atlas not available ({app.lpError}): Automatic assumes a suburban sky.{:else}Reading the atlas…{/if}
       Choose a setting by hand at a dark site, or if it looks wrong. It ranks Tonight's best and warns when something will be too faint.
     </p>
-    <p class="dim small">{LP_CREDIT}.</p>
+
   </fieldset>
 
   <fieldset>
@@ -190,6 +191,17 @@
     <button class="secondary sm" disabled={mount.status !== 'aux' || !!mount.slewing} onclick={testRate}>Test the rate command</button>
     {#if rateResult}<p class="small">{rateResult}</p>{/if}
     <p class="small"><b>In daytime, keep the lens cap on.</b> The app won't send the telescope near the Sun by itself, but it can't stop a hand or the joystick.</p>
+  </fieldset>
+  <fieldset>
+    <legend>About the data</legend>
+    <ul class="credits small dim">
+      <li>Stars and constellations: d3-celestial by Olaf Frohn (BSD-3).</li>
+      <li>{NGC_CREDIT}.</li>
+      <li>Sun, Moon and planets: astronomy-engine by Don Cross (MIT).</li>
+      <li>{LP_CREDIT}.</li>
+      <li>Cloud forecast: Pirate Weather.</li>
+      <li>Summaries and pictures: Wikipedia (CC BY-SA).</li>
+    </ul>
   </fieldset>
 </div>
 

@@ -33,8 +33,8 @@ browser talks straight to the mount's two motor controllers over the **AUX bus**
 | `index.html`, `src/main.ts`, `src/ui/` | **The real app** (Phase 3): Vite + TypeScript + Svelte 5. `ui/` holds the components (App, SkyMap, Toolbar, panels, AlignCard, dialogs) |
 | `src/astro/` | `vec.ts` (alt/az vectors, x=east y=north z=up), `sky.ts` (`SkyFrame`: astronomy-engine wrapper, J2000 → alt/az), `pointing.ts` (1- and 2-star alt-az model with altitude index error), unit tests |
 | `src/mount/` | `MountDriver` interface; `auxmount.ts` (real mount over `AuxBus`, STOP jumps the queue), `sim.ts` (SimMount with a hidden random misalignment), `controller.svelte.ts` (polling, go-to fast→slow, tracking, joystick watchdog, STOP) |
-| `src/catalog/` | `data.ts` (d3-celestial stars, constellations and Messier from jsDelivr, cached), `objects.ts` (curated objects with facts, planets, alignment candidates), `scope.svelte.ts` (telescope presets and the editable eyepiece list), `advisor.ts` (best eyepiece, sky darkness + Moon ranking) |
-| `src/app/` | `store.svelte.ts` (app state), `settings.ts` (localStorage), `safety.ts` (daytime, altitude, Sun along the slew path) |
+| `src/catalog/` | `data.ts` (d3-celestial stars, constellations and Messier from jsDelivr, cached), `objects.ts` (curated objects with facts, planets, alignment candidates), `scope.svelte.ts` (telescope presets and the editable eyepiece list), `advisor.ts` (best eyepiece, sky darkness + Moon ranking), `lightpollution.ts` (Lorenz atlas tiles), `weather.ts` (Pirate Weather), `openngc.ts`, `wiki.ts` |
+| `src/app/` | `store.svelte.ts` (app state, auto-reconnect), `settings.ts` (localStorage), `safety.ts` (daytime, altitude, Sun along the slew path), `gamepad.svelte.ts` (game controller) |
 | `docs/first-night-app-test.md` | Checklist for the first night with the app |
 | `docs/first-night-checklist.md` | Draft one-page checklist for the grown-up: before the child comes out, with the child, when something goes wrong |
 | `docs/review-age-5.md` | Ranked review of the project against "a 5-year-old with a parent": what was built on the `age-5` branch, what is proposed, what needs the mount |
@@ -181,8 +181,13 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
   darkness and Save → Confirm / Cancel / Undo; ranking by sky darkness and the Moon with "too faint"
   notes; "What you will see" eyepiece preview; pinned Go to it; the card after STOP; the wide Back
   to the telescope button; empty-sky taps; the alignment Where step, Back and step counter.
-  Not yet: game controller, PWA/offline, automatic light-pollution data (manual setting for now),
-  auto-reconnect, Wikipedia facts, OpenNGC, map picker, GitHub Pages workflow; phone layout last.
+  Then (2026-12-29, round 2): smooth practice motion; practice alignment with a "real view" circle
+  centred by joystick; Go there disabled after arriving; map follows a go-to; Pause → the STOP
+  card; optional auto-resume after driving; ground filled below the horizon; Automatic sky darkness
+  from the Lorenz light-pollution atlas; Pirate Weather cloud forecast (key in Setup); auto-reconnect;
+  Wikipedia summaries; OpenNGC in search; place search and map picker (Leaflet + OSM); game
+  controller (Gamepad API, Drive tab section, toolbar chip; untested with a real controller).
+  Not yet: GitHub Pages workflow (paused for a local test), PWA/offline; phone layout last.
   - Stack: Vite + TypeScript + Svelte 5 (+ `vite-plugin-pwa` later), deployed to GitHub Pages
     by GitHub Actions (workflow not written yet).
   - Node is for development only. Run `npm run dev` only while working, and stop it after.

@@ -36,13 +36,18 @@
       .filter((r) => showpiece(r.o) || r.s.score >= 3.5)
       .sort((a, b) => b.s.score - a.s.score || b.p.alt - a.p.alt),
   );
+  const rank = (o: SkyObject, s: string) => {
+    const n = o.name.toLowerCase().replace(/^the /, '');
+    return n === s ? 0 : n.startsWith(s) ? 1 : o.cat?.toLowerCase() === s ? 0 : 2;
+  };
   const list = $derived.by(() => {
     const s = q.trim().toLowerCase();
     return rows
       .filter((r) => filter === 'all' || r.o.type === filter || (filter === 'planet' && r.o.type === 'moon'))
       .filter((r) => !s || r.o.name.toLowerCase().includes(s) || r.o.cat?.toLowerCase().replace(' ', '').includes(s.replace(' ', '')))
       .filter((r) => s || r.p.alt > -5)
-      .sort((a, b) => b.p.alt - a.p.alt)
+      // when searching, the best name matches first (exact, then starts-with), then by height
+      .sort((a, b) => (s ? rank(a.o, s) - rank(b.o, s) : 0) || b.p.alt - a.p.alt)
       .slice(0, 150);
   });
 

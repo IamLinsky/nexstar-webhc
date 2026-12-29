@@ -30,6 +30,8 @@ export class MountController {
   trackPaused = $state.raw<Target | null>(null); // last target, for "resume"
   model = $state.raw<Model>(HOME_MODEL);
   joyActive = $state(false);
+  /** Goes up by one every time manual driving starts (a reliable "it was driven since" check). */
+  driveCount = $state(0);
   lastError = $state('');
 
   site: Site = { lat: 40, lon: -75 };
@@ -366,6 +368,7 @@ export class MountController {
     if (active && !was) {
       // manual driving pauses go-to and tracking; remember what it was following
       this.preDrive = this.tracking;
+      this.driveCount++;
       if (this.slewing || this.tracking) this.halt();
       this.joyActive = true;
       this.joyBeat = performance.now();

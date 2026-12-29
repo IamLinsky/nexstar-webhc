@@ -2,6 +2,7 @@
 import { loadSkyData, type SkyData } from '../catalog/data';
 import { SKY_LEVELS, type SkyNow } from '../catalog/advisor';
 import { lpAt, type LpReading } from '../catalog/lightpollution';
+import { loadOpenNGC } from '../catalog/openngc';
 import { buildObjects, epChoices, position, setEyepieces, setTelescope, type SkyObject } from '../catalog/objects';
 import type { Sample } from '../astro/pointing';
 import type { Site } from '../astro/sky';
@@ -134,15 +135,44 @@ export function boot() {
     if (app.settings.autoResume) {
       mount.trackHere(prev.name);
       app.say(`Tracking again: ${prev.name}.`);
-    } else app.resume = { t: prev, goto: false };
+    } else if (!app.align) app.resume = { t: prev, goto: false }; // the alignment card has its own steps
   };
   setInterval(() => (app.now = new Date()), 1000);
   loadSkyData()
-    .then((d) => {
+    .then(async (d) => {
       app.data = d;
       app.objects = buildObjects(d);
+      // then the larger deep-sky catalogue, for search (the app works without it)
+      try {
+        app.objects = buildObjects(d, await loadOpenNGC());
+      } catch {
+        /* offline: Messier and named stars only */
+      }
     })
     .catch((e) => (app.dataError = `Star data could not be loaded (${e.message}). Check the internet connection.`));
+  autoConnect();
+  (navigator as any).serial?.addEventListener('connect', () => autoConnect());
+}
+
+/**
+ * Reconnect to the adapter used before, without the port picker: on load, and when it is plugged in.
+ * Quiet when it doesn't work (telescope off, cable out): the Connect button is still there.
+ */
+export async function autoConnect() {
+  const serial = (navigator as any).serial;
+  if (!serial || mount.status !== 'none') return;
+  const ports: any[] = (await serial.getPorts()).filter((p: any) => {
+    const i = p.getInfo?.() ?? {};
+    return i.usbVendorId === 0x0403 && i.usbProductId === 0x6001;
+  });
+  if (ports.length !== 1) return; // none, or more than one: let the user pick
+  try {
+    await mount.connectAux(ports[0]);
+    app.say(`Reconnected: both motors answered (AZM v${mount.versions.az}, ALT v${mount.versions.alt}).`);
+    if (!mount.model.stars.length && !app.align) app.align = { step: 'where', stars: [], target: null, skipped: [] };
+  } catch {
+    /* telescope off or not plugged into the mount: stay quiet */
+  }
 }
 
 export { loadAlignment };

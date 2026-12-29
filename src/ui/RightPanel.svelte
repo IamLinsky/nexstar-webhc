@@ -9,6 +9,8 @@
   import Joystick from './Joystick.svelte';
   import SetupTab from './SetupTab.svelte';
   import EyepiecePreview from './EyepiecePreview.svelte';
+  import WikiBox from './WikiBox.svelte';
+  import PadSection from './PadSection.svelte';
   import { seeing } from '../catalog/advisor';
 
   const tick = $derived(app.now.getTime());
@@ -65,6 +67,7 @@
       </div>
       {#if sel.fact}<p class="fact">{sel.fact}</p>{/if}
       <EyepiecePreview o={sel} />
+      <WikiBox o={sel} />
       <div class="stats">
         {#each Object.entries(sel.stats ?? {}) as [k, v] (k)}
           <div class="stat"><div class="k">{k}</div><div class="v">{v}</div></div>
@@ -107,6 +110,7 @@
       <div class="dim small">Keep it in the middle of the view while the sky turns.</div>
       <button class="secondary" disabled={!mount.connected} onclick={() => { mount.trackHere(); app.say('Tracking this spot.'); }}>Track this spot</button>
     </div>
+    <PadSection />
     <div class="readout">
       {#if sky}<div>Pointing <b>{Math.round(sky.alt)}° up · {compass(sky.az)}</b></div>{/if}
       {#if mount.enc}<div class="dim small mono">Motors: Az {mount.enc.az.toFixed(3)}° · Alt {mount.enc.alt.toFixed(3)}°</div>{/if}

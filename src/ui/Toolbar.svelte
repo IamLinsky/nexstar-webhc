@@ -3,6 +3,7 @@
   import { mount } from '../mount/controller.svelte';
   import { epChoices, epLabel, epNumbers, maxUsefulMag } from '../catalog/objects';
   import { eyepieceFor } from '../catalog/advisor';
+  import { pad, PAD_NAMES } from '../app/gamepad.svelte';
 
   let { onFollow, onPointHere, onStop }: { onFollow: (m: 'free' | 'scope') => void; onPointHere: () => void; onStop: () => void } = $props();
 
@@ -56,6 +57,11 @@
       <span class="dot" class:pulse={!!mount.slewing}></span>{trackText.verb}{#if trackText.name}<span class="dim">{trackText.name}</span>{/if} ▾
     </button>
   </div>
+  {#if pad.connected}
+    <button class="chip ok" title="Game controller: button map" onclick={() => { app.panel = 'drive'; setTimeout(() => document.getElementById('padsection')?.scrollIntoView({ behavior: 'smooth' }), 50); }}>
+      <span class="dot"></span>🎮 {PAD_NAMES[pad.family]}{#if pad.speedHold}<span class="dim">{pad.speedHold === 3 ? ' slow' : ' fast'}</span>{/if}
+    </button>
+  {/if}
   <button class="chip" onclick={() => (app.dialog = 'location')} title="Location and time">
     📍 <span class="loc">{app.settings.site ? (app.settings.site.label ?? 'Here') : 'Set location'}</span> {timeText}
   </button>

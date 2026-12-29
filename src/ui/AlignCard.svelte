@@ -15,7 +15,8 @@
     void tick;
     const f = new SkyFrame(new Date(), app.site);
     const first = a.stars[0] ?? null;
-    return alignCandidates(app.objects, f, { first: first?.sky ?? null, firstName: first?.name, skipped: a.skipped ?? [], altLimit: app.settings.altLimit });
+    // the same Sun zone as the go-to check: wider before any target is centred
+    return alignCandidates(app.objects, f, { first: first?.sky ?? null, firstName: first?.name, skipped: a.skipped ?? [], altLimit: app.settings.altLimit, sunZone: mount.model.stars.length ? 15 : 45 });
   });
   $effect(() => {
     app.alignTargets = a.step === 'star' ? choices.filter((c) => c.ok).map((c) => c.o) : [];
@@ -73,7 +74,7 @@
   }
 
   function choose(o: SkyObject) {
-    arrivedFor = null;
+    arrived = null;
     app.align = { ...a, target: { o } };
     app.showOnMap(o);
   }
@@ -85,10 +86,8 @@
   }
 
   // "Go there" is done once it has arrived, until another target is picked or the telescope is driven
-  let arrivedFor = $state<string | null>(null);
-  $effect(() => {
-    if (mount.joyActive) arrivedFor = null;
-  });
+  let arrived = $state<{ id: string; drive: number } | null>(null);
+  const wentThere = (id: string) => !!arrived && arrived.id === id && arrived.drive === mount.driveCount;
 
   function goThere() {
     const o = a.target?.o;
@@ -98,7 +97,7 @@
     if (!chk.ok) return app.say(chk.why, 'warn');
     app.withCountdown(`Going to ${o.name}`, async () => {
       if (await mount.goto(app.targetFor(o))) {
-        arrivedFor = o.id;
+        arrived = { id: o.id, drive: mount.driveCount };
         app.panel = 'drive';
         app.say(`Arrived near ${o.name}. Centre it with the finder and the joystick.`);
       }
@@ -190,7 +189,7 @@
         <p class="dim small">{a.stars.length === 0 ? 'The first go-to is rough and may stop to one side. Use the red-dot finder, then the eyepiece, and the joystick at a slow speed to centre it.' : 'It should land close now. Centre it at a slow speed.'}</p>
       {/if}
       <div class="actions">
-        <button class="big go" disabled={!!mount.slewing || arrivedFor === t.id} onclick={goThere}>{arrivedFor === t.id ? 'It went there' : 'Go there'}</button>
+        <button class="big go" disabled={!!mount.slewing || wentThere(t.id)} onclick={goThere}>{wentThere(t.id) ? 'It went there' : 'Go there'}</button>
         <button class="big go" disabled={working || !!mount.slewing} onclick={centred}>It's centred</button>
         <div class="row gap">
           <button class="secondary" disabled={!!mount.slewing} onclick={hidden}>Can't see it (hidden)</button>
