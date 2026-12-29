@@ -1,7 +1,7 @@
 # Frontend plan: [App name] (placeholder)
 
 A browser app that replaces the NexStar 102GT hand controller for a **child's first telescope**
-(5 years old, not reading yet), used with an adult. Simple, friendly and informative, with the **sky map as the main screen**.
+(starting / early elementary school, to be confirmed), used with an adult. Simple, friendly and informative, with the **sky map as the main screen**.
 
 Clickable mockup: [`mockup/`](../mockup/). Serve the repo root and open `/mockup/`. It uses a
 fixed date, approximate positions and a fake mount, and exists only to settle layout, flows and
@@ -77,7 +77,7 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
 
 ```
 ┌──────────────────────── translucent toolbar ─────────────────────────────────┐
-│ 🔭 │ Telescope ● │ 🎯 Aligned │ Map follows [Free|Scope|Device] │ 👁 21 mm ▾ │ Tracking ▾ │ … │ 🎮 │ 📍 time │ 🔊 │ 🌙 │ STOP │
+│ 🔭 │ Telescope ● │ 🎯 Aligned │ Map follows [Free|Scope|Device] │ 👁 21 mm ▾ │ Tracking ▾ │ … │ 🎮 │ 📍 time │ 🌙 │ STOP │
 ├──────────────┬──────────────────────────────────────────────┬────────────────┤
 │ 🔍 search    │                                              │ Info|Drive|Setup│
 │ sky: city·🌔 │              SKY MAP (full window)           │                │
@@ -96,21 +96,22 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
   **tracking chip** menu: **Point telescope here** (always there: in Free mode "here" is the map
   centre; otherwise it resumes tracking where the telescope points) and **Pause tracking**. No
   "show telescope" item (the Telescope map mode does that). **🎮 controller chip** appears only
-  while a game controller is connected and opens its button map (§5.5.1). No gear button: Setup
+  while a game controller is connected and opens the controller section of the Drive tab (§5.5.1). No gear button: Setup
   is a right-panel tab.
 - **Left:** search box, filter chips (Planets, Stars, Clusters, Nebulae, Galaxies), a **sky
-  conditions line** (darkness + Moon), then **Tonight's best** tiles (at most six, never a star that is
-  only a dot: the Moon first, then by "wow" × how well it shows tonight, see §5.9), then the full list sorted by altitude, with low, set or
+  conditions line** (darkness + Moon), then **Tonight's best** tiles (everything above the lowest height that shows well tonight and is
+  more than a dot in the telescope, ranked by "wow" × how well it shows tonight, see §5.9; no fixed number), then the full list sorted by altitude, with low, set or
   washed-out objects greyed and labelled ("Too faint with tonight's sky", "Moon too close").
   Picking from the list or tiles **flies the map** to the object and switches to Free.
 - **Right:** tabbed panels.
-  - **Info:** one big sentence for the child (at most 10 words), a longer kid fact for the parent to
-    read out, **What you will see** (a simulated view for the eyepiece that is in, a plain line on
-    what to expect, and the best eyepiece for the object), stats, visibility, **Go to it!** (pinned
-    to the bottom of the panel, so it never scrolls away). Tracking starts by itself after every
+  - **Info:** a short fact, **What you will see** (a simulated view for the eyepiece that is in, a plain line on
+    what to expect, and the best eyepiece for the object), stats, the exact numbers (altitude, azimuth,
+    magnitude) always shown in lighter text, visibility, **Go to it!** (pinned to the bottom of the
+    panel, so it never scrolls away). Tracking starts by itself after every
     go-to, so there is no separate tracking button.
-  - **Drive:** virtual joystick (speed grows with distance from centre), max-rate slider,
-    optional arrow buttons, readout, and **📌 Track this spot**: starts tracking wherever the
+  - **Drive:** virtual joystick (speed grows with distance from centre) or arrow buttons, a large
+    top-speed slider (1–9) with **Slow / Medium / Fast** above it, the game controller section,
+    readout, and **📌 Track this spot**: starts tracking wherever the
     telescope points now (snapping to a catalog object if one is in the eyepiece view). It never
     touches the alignment.
   - **Setup:** deliberately minimal: telescope model, eyepieces (✕ to remove, ＋ to add), map
@@ -151,24 +152,32 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
    settings, so this step is one tap. Otherwise use device location (Geolocation API), *or* a ZIP code (zippopotam), *or*
    a city search (Open-Meteo), *or* pick on a map (Leaflet). Time and time zone come from the
    device clock, with a manual override. Remembered for next time.
-2. **Set up the telescope.** A checklist with pictures, for the parent to do before the child comes
-   outside: firm ground, level tripod, power on, tube pointing **North** and **level**, lens cap off,
-   red-dot finder on, zoom eyepiece in at 21 mm. This is the GT's natural "north & level" start.
+2. **Get the telescope ready.** The mount is already on and connected by now. Four short steps in
+   larger text, each with one small icon: level the tripod; point the tube **north** and **level**
+   (the GT's natural "north & level" start; it needn't be exact); put in the **widest eyepiece in
+   the list** (whatever that is), which makes the targets easier to find; lens caps off and red-dot finder on.
    - If the device has a compass (`deviceorientationabsolute` on Android, `webkitCompassHeading`
      on iOS), show a live "turn left / right" arrow, corrected to true north with WMM
      declination.
    - Warn that compasses are ±10–20° near metal and that the star step fixes it.
    - The app then sets both motor positions to 0 (SET_POSITION): AZM 0 = north, ALT 0 = level.
-3. **First target.** Suggest the three easiest bright objects that are up, in this order: the Moon
-   (already picked: it can't be mistaken, and it is the child's first look), bright planets, and
-   1st-magnitude stars 20–70° up, well apart. The app slews there with the countdown, but can stop
-   well to one side; the child centres it with the joystick, first in the red-dot finder, then in
-   the eyepiece at 21 mm. Only **"It's in the middle!"** completes the step; "I can't find it" and
-   "It's behind a tree or a house" offer the next choice. This step shows as a **side card** (over
+3. **First target.** List **every** usable target that is up: 1st-magnitude stars 20–70° up and
+   bright planets, brightest first, with the **Moon last** (allowed, never the default: its disc is
+   harder to centre exactly than a point). They show as **tiles like Tonight's best** (icon, name,
+   height, direction, brightness), and on the sky map each target gets a bold **cyan diamond** with a dark edge
+   (bigger, with a light tint, for the chosen one); no other map symbol is a diamond or that colour. Picking
+   one **flies the map to it**. The app slews there with the countdown, but can stop well to one side;
+   centre it with the joystick, first in the red-dot finder, then in the eyepiece. Only **"It's
+   centred"** completes the step; "Can't see it (hidden)" takes it off the list. This step shows as a **side card** (over
    the left list; on phones at the top of the map) so the map, joystick and STOP stay usable.
-4. **Second target (optional, recommended).** Choose an object > 60° away in azimuth. Same flow, with **Skip**.
+4. **Second target (optional, recommended).** It must be at least **40° from the first on the sky**
+   (60–120° is best, and those come first). Targets that are too close stay in the list, dimmed, with
+   the reason ("only 25° from the first"). Same flow, with **Skip**.
 5. **Done.** Show the estimated pointing error compared with the eyepiece field ("Things should land
    inside the 0.84° view at 21 mm, so look there first, then zoom in").
+6. **Time between targets:** each target is recorded with the moment it was centred, and the model
+   works in the local alt/az frame (the mount stands still on the ground), so minutes between the two
+   targets don't matter. Tracking keeps the first target in view meanwhile.
 
 Pointing model:
 - One star: azimuth offset + altitude offset (index error).
@@ -190,22 +199,22 @@ Pointing model:
    - the mount isn't aligned, or
    - it's outside the mechanical limits.
 
-   If the object is too faint tonight (§5.9), the button says so and doesn't move the telescope; a
-   small **Try anyway** link for the grown-up starts the normal go-to.
-3. **3 s or 5 s countdown overlay**, with spoken numbers (Speech Synthesis; the toolbar's sound
-   button 🔊 turns the voice off). Cancel or STOP.
-4. Slew: both axes are sent together. The axis with further to go gets one fast go-to (GOTO_FAST),
-   then a short slow one for the final approach (Wayne found fast lands ~0.02° short). The other gets a fast go-to to a point part-way and then a
-   slow one (GOTO_SLOW) to the target, timed so that both finish together; when its distance is
-   under about a fifth of the other's, it gets a slow go-to alone. Only go-to commands are used,
-   because they end by themselves. Still to check on the mount: both speeds on the up-and-down axis,
-   and whether a second go-to can follow the first on one axis without a pause. Poll SLEW_DONE. The
-   map follows the reticle. A card shows a rocket on its way to the object's picture, the seconds
-   left, and "Hands off, it's moving!"
-5. On arrival, tracking starts automatically and a card stays until it is answered: the simulated
-   eyepiece view, "Look in the little eyepiece. Don't touch, just look.", **I saw it! ⭐** (a star on the
-   tile and in the list for tonight, and the next tile as a suggestion) and **I can't see it** (help
-   for the grown-up, one step at a time).
+   If the object is too faint tonight (§5.9), the visibility line says so, but **Go to it** still
+   goes there.
+3. **3 s or 5 s countdown overlay.** Cancel or STOP. No sound.
+4. Slew in a **straight line** (in alt/az): the axis with further to go runs at full speed and the
+   other at the proportional lower speed, so both start and finish together. GOTO_FAST can't do this
+   on its own: it runs both axes at the same speed, a 45° dog-leg until the shorter axis arrives.
+   - **Plan:** drive both axes with the variable-rate commands (0x06/0x07) at the two speeds,
+     corrected from GET_POSITION a few times a second, then finish with GOTO_SLOW on both axes for an
+     exact landing (Wayne found fast lands ~0.02° short). A variable rate doesn't end by itself, so
+     the watchdog and STOP rules apply as for the joystick.
+   - **Needs on the mount:** the units of 0x06/0x07 (Setup's "Test the rate command" in the app) and
+     the top rate it accepts. Until that's confirmed, the fallback is GOTO_FAST on both axes (the
+     dog-leg) with the Sun check covering that path. Poll SLEW_DONE. The
+   map follows the reticle. A small card shows "Moving to …", the seconds left and a progress bar with a small
+   rocket riding it.
+5. On arrival, tracking starts automatically and a short message says it arrived. No arrival card.
 6. **Point telescope here** (tracking chip menu). When the map is moved off the telescope, a
    grey eyepiece circle marks the map centre; the red one stays on the telescope. It snaps to a
    catalog object inside the circle if there is one, otherwise it targets that patch of sky and
@@ -240,9 +249,14 @@ The 102GT is alt-az, so both axes must move at changing rates.
 
 ### 5.5 Manual control
 - Joystick: the deflection direction picks MOVE_POS/MOVE_NEG on each axis, and the magnitude
-  picks rate 1–9, capped by the "Top speed" slider. Low rates are for centring.
-- Optional arrow-button mode with a rate selector, like the original HC.
-- Keyboard arrows (desktop) and a game controller (§5.5.1).
+  picks rate 1–9, capped by the **Top speed** slider: a large 1–9 slider with **Slow / Medium /
+  Fast** above it (1–3 / 4–6 / 7–9; tapping a word jumps there), a thick unfilled track whose ends
+  are 1 and 9, and a line on what that speed is
+  for. Low rates are for centring.
+- A **Joystick | Arrow buttons** switch, centred above it, swaps the joystick for four
+  hold-to-move buttons at the top speed. Both fill the same square, so nothing below moves.
+- **Keyboard arrows** drive too (hold one, or two for a diagonal, at the top speed; not while typing
+  in a text box), and a game controller (§5.5.1).
 - Releasing always sends rate 0. A watchdog stops the motors if no update arrives within
   ~500 ms (lost touch events).
 
@@ -257,15 +271,16 @@ the browser's **Gamepad API**, with no driver or install.
   connect dialog and Drive tab say "Got a game controller? Press any button on it."
 - On connect, a **🎮 chip** appears in the toolbar with the controller's family name and a green
   dot ("🎮 Xbox"), plus a toast: "Controller ready. Right stick drives." It disappears when the
-  controller disconnects.
+  controller disconnects. The chip opens the controller section of the **Drive tab**, where all
+  controller setup lives.
 - The family is guessed from the USB vendor ID in `gamepad.id` (Microsoft 045e → Xbox,
-  Sony 054c → PlayStation, Nintendo 057e → Switch Pro) and can be changed in the button-map
-  dialog. Unknown controllers show as "Controller" with Xbox-style labels.
+  Sony 054c → PlayStation, Nintendo 057e → Switch Pro) and can be changed in the Drive tab's
+  controller section. Unknown controllers show as "Controller" with Xbox-style labels.
 - Only controllers that report `mapping === "standard"` are supported. Chrome and Edge give
   Xbox, DualShock 4 / DualSense and Switch Pro controllers that layout; each one must be checked
   on the chosen laptop (USB and Bluetooth).
 
-**Button map dialog** (click the chip)
+**Controller section in the Drive tab**
 - Tabs: **Xbox · PlayStation · Switch Pro**, with the detected one preselected.
 - A drawing of that controller, with each control labelled with its action and its own symbol
   (A/B/X/Y, ✕/○/□/△, B/A/Y/X).
@@ -304,7 +319,7 @@ the browser's **Gamepad API**, with no driver or install.
   - **Free:** drag or pinch to explore; any drag switches to Free (a press that moves less than
     12 px is still a tap).
   - **Telescope:** map centred on the reticle. In the other modes the 🔭 map button is a wide **Back to
-    the telescope**, which also puts the zoom back to the starting view.
+    the telescope**. It keeps the zoom, like the Map follows switch.
   - **Device:** the map follows the phone or tablet held up to the sky (orientation sensors);
     needs the iOS permission tap.
 - Time "now" by default. A grown-up time slider ("what's up at 10 pm?") comes later.
@@ -362,7 +377,8 @@ sunset.
   - Moon: illumination × above-horizon, plus extra for objects within ~35° of it
     (astronomy-engine gives phase, position and rise/set).
 - The Moon, Jupiter, Saturn and Venus have a tile whenever they are above the lowest height. Anything else
-  must be > 20° up and more than a dot in the telescope (planets, clusters, nebulae, galaxies, wide doubles).
+  must be above the lowest height (Setup) and more than a dot in the telescope (planets, clusters, nebulae,
+  galaxies, wide doubles).
 - Objects that score too low drop out of the tiles; the list keeps them, greyed, with the reason.
 - Later: also add twilight (Sun altitude) and the cloud forecast from Open-Meteo.
 
@@ -387,8 +403,7 @@ sunset.
 - [ ] Device-orientation follow and compass-assisted north
 - [ ] Map picker (Leaflet), place search
 - [ ] Wikipedia facts and pictures in the Info panel
-- [ ] Spoken countdown and arrival messages
-- [ ] Game controller (§5.5.1): auto-detect + toolbar chip, button-map dialog for Xbox /
+- [ ] Game controller (§5.5.1): auto-detect + toolbar chip, controller section in the Drive tab for Xbox /
       PlayStation / Switch Pro, stick drive, map zoom, eyepiece cycling, track, speed hold
 - [ ] Android experimental transport (WebUSB FTDI)
 - [ ] OpenNGC full catalog with search
@@ -493,7 +508,7 @@ Answered:
 
 Still open:
 1. **Device:** Mac or Windows laptop (TBD). Either works in Chrome or Edge; not Safari.
-2. **Reading level:** the child is 5 and doesn't read yet, so the page says its short lines aloud
-   (names, countdown, moving, stopped, alignment). Should the longer facts be read aloud too?
+2. **Child's age / reading level:** starting or early elementary (to confirm). Wording stays plain
+   and short, not baby talk; few emoji in running text. No sound for now.
 3. **Light-pollution source:** pick and check the licence of an atlas (§5.9).
 4. **The H12.5 mm's field of view:** any marking would refine its FoV circle (assumed ~40°).

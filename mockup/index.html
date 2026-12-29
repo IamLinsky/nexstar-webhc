@@ -39,7 +39,6 @@
     </div>
 
     <button class="chip" data-open="where" title="Location and time">📍 <span class="loc">Philadelphia · </span><span id="clock">10:00 PM</span></button>
-    <button id="btnSound" class="icon">🔊</button>
     <button id="btnNight" class="icon" title="Night vision (red) mode">🌙</button>
   </header>
   <!-- Outside the toolbar, so that it can sit above every overlay -->
@@ -87,11 +86,10 @@
           <div id="infoType" class="dim">Nebula · M42 · in Orion</div>
         </div>
       </div>
-      <div class="say"><span id="infoSay"></span><button id="btnSay" class="icon" title="Say it again" aria-label="Say it again">🔊</button></div>
       <p id="infoFact" class="fact"></p>
 
       <div class="eyepiece">
-        <div class="ep-title">👁️ What you will see</div>
+        <div class="ep-title">What you will see</div>
         <div class="ep-row">
           <div class="ep-preview"><canvas id="epCanvas" width="140" height="140"></canvas></div>
           <div>
@@ -108,13 +106,12 @@
       <div class="visibility" id="infoVis"></div>
 
       <a class="more" href="#" onclick="return false">Read more on Wikipedia ↗</a>
-      <details class="grownup"><summary>Grown-up details</summary><div id="infoExact"></div></details>
+      <div class="exact" id="infoExact"></div>
       </div>
       <!-- always on screen: only the part above scrolls -->
       <div class="actions">
         <div id="goWhy" class="visibility bad"></div>
-        <button id="btnGoto" class="big go"><span id="goIcon"></span> <span id="goText">Go to it! 🚀</span></button>
-        <button id="btnGoAnyway" class="hidden">Try anyway</button>
+        <button id="btnGoto" class="big go"><span id="goText">Go to it</span></button>
       </div>
     </section>
 
@@ -122,30 +119,48 @@
     <section id="panel-control" class="panel">
       <h2>Drive the telescope</h2>
       <p class="dim">Drag the stick. Push further to go faster. Let go to stop.</p>
-      <div class="joywrap">
-        <div id="joy" class="joy">
-          <span class="jl n">▲</span><span class="jl s">▼</span><span class="jl w">◀</span><span class="jl e">▶</span>
-          <div id="knob" class="knob"></div>
+      <div class="padswitch"><div class="seg" role="group" aria-label="Drive with">
+        <button data-mode="joy" class="on">Joystick</button><button data-mode="arrows">Arrow buttons</button>
+      </div></div>
+      <!-- both controls fill the same square, so nothing below moves when switching -->
+      <div class="drivepad">
+        <div class="joywrap">
+          <div id="joy" class="joy">
+            <span class="jl n">▲</span><span class="jl s">▼</span><span class="jl w">◀</span><span class="jl e">▶</span>
+            <div id="knob" class="knob"></div>
+          </div>
+        </div>
+        <div class="arrowpad hidden" id="arrowPad">
+          <span></span><button data-dir="0,1" title="Up">▲</button><span></span>
+          <button data-dir="-1,0" title="Left">◀</button><span></span><button data-dir="1,0" title="Right">▶</button>
+          <span></span><button data-dir="0,-1" title="Down">▼</button><span></span>
         </div>
       </div>
-      <label class="row">Top speed
-        <input id="maxRate" type="range" min="1" max="9" value="6" />
-        <b id="maxRateVal">6</b>
-      </label>
-      <div class="speedhints dim"><span>🐢 centering</span><span>🐇 fast moves</span></div>
-      <div class="row gap">
-        <button class="secondary" title="Arrow-button mode">⬆ Buttons instead</button>
+      <div class="speed">
+        <div class="speedwords"><span data-w="slow">Slow</span><span data-w="medium">Medium</span><span data-w="fast">Fast</span></div>
+        <input id="maxRate" class="bigslider" type="range" min="1" max="9" step="1" value="6" aria-label="Top speed" />
+        <div class="dim small" id="speedHint"></div>
       </div>
       <div class="fixbox">
         <div><b>Found something with the stick?</b></div>
         <div class="dim small">Keep it in the middle of the view while the sky turns.</div>
-        <button id="btnTrackSpot" class="secondary">📌 Track this spot</button>
+        <button id="btnTrackSpot" class="secondary">Track this spot</button>
       </div>
+      <fieldset class="padbox">
+        <legend>🎮 Game controller</legend>
+        <div class="row between"><span><span class="dot"></span> <b>Xbox controller</b> connected <span class="dim small">(mock)</span></span></div>
+        <div class="dim small">No controller? Plug one in (USB or Bluetooth) and press any button on it.</div>
+        <div class="seg padseg" role="group" aria-label="Controller type">
+          <button data-pad="xbox">Xbox</button><button data-pad="ps">PlayStation</button><button data-pad="switch">Switch Pro</button>
+        </div>
+        <div class="kv padmap" id="padMap"></div>
+        <div class="dim small">Buttons are matched by position, so the bottom button always tracks, whatever its letter.</div>
+      </fieldset>
       <div class="readout">
         <div><span class="dim">Pointing</span> <b id="roPointing">42° up · SE</b></div>
         <div><span class="dim">Motors</span> <b id="roMotors">idle</b></div>
       </div>
-      <details class="grownup"><summary>Grown-up details</summary><div id="roExact"></div></details>
+      <div class="exact" id="roExact"></div>
     </section>
 
     <!-- SETUP -->
@@ -181,7 +196,7 @@
         <legend>Moving the telescope</legend>
         <label class="row">Countdown before moving <select data-setting="Countdown"><option>3 s</option><option>5 s</option></select></label>
         <label class="row">Lowest height to point at <input type="number" value="10" min="0" max="45" style="width:4em" data-setting="Lowest height" />°</label>
-        <div class="small">☀️ <b>In daytime, keep the lens cap on.</b> The app will not send the telescope near the Sun by itself, but it can't stop a hand or the joystick.</div>
+        <div class="small"><b>In daytime, keep the lens cap on.</b> The app will not send the telescope near the Sun by itself, but it can't stop a hand or the joystick.</div>
       </fieldset>
       <div class="savebar">
         <ul id="pendingList" class="changes hidden"></ul>
@@ -214,7 +229,7 @@
       <div class="dim">Moving the telescope to</div>
       <h2 id="cdTarget">Saturn</h2>
       <div id="cdNum" class="cd-num">3</div>
-      <p class="dim">Stand clear of the telescope!</p>
+      <p class="dim">The telescope is about to move.</p>
       <div class="row center gap">
         <button id="cdCancel" class="big secondary">Cancel</button>
         <button id="cdStop" class="estop big">STOP</button>
@@ -235,16 +250,13 @@
 
   <!-- While a go-to runs: how far it is, and how long it still takes -->
   <div id="moveCard" class="glass-solid hidden">
-    <div class="mv-road"><div class="mv-track"><span id="mvRocket">🚀</span></div><span id="mvIcon"></span></div>
-    <div class="mv-text"><b id="mvSecs"></b><div><div id="mvTo" class="dim"></div><b>Hands off, it's moving!</b></div></div>
+    <div class="mv-text"><span id="mvTo"></span><b id="mvSecs"></b></div>
+    <div class="mv-track"><span id="mvRocket">🚀</span></div>
   </div>
-
-  <!-- After a go-to: stays until it is answered -->
-  <div id="arriveCard" class="glass-solid hidden"></div>
 
   <!-- After a STOP: one big way back to what the telescope was doing -->
   <div id="resume" class="glass-solid hidden">
-    <button id="btnResume" class="big go"><span id="resumeIcon"></span> <span id="resumeText"></span></button>
+    <button id="btnResume" class="big go"><span id="resumeText"></span></button>
     <button id="btnResumeClose" class="icon" title="Close" aria-label="Close">✕</button>
   </div>
 

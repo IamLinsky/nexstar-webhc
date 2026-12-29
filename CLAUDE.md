@@ -9,10 +9,11 @@ Context for Claude Code (or a new contributor) picking up this project.
 browser talks straight to the mount's two motor controllers over the **AUX bus**, using
 **Web Serial** and a USB-UART adapter (FT232RL module + RJ12 cable into the HC socket).
 
-- **Target:** a static site (GitHub Pages), run in Chrome or Edge on a laptop (Mac or Windows,
-  TBD). Safari has no Web Serial, and iOS has no wired path at all.
-- **Audience:** a 5-year-old who can't read yet, with a supervising adult; it's their first
-  telescope. The UI must be simple, friendly and safe: a countdown before every go-to, an
+- **Target:** a static site (GitHub Pages), run in Chrome or Edge on a **Mac** laptop (the users
+  have Apple hardware only; phone/tablet layout is low priority). Safari has no Web Serial, and iOS has no wired path at all.
+- **Audience:** a child at early elementary age (to confirm), with a supervising adult; it's their
+  first telescope. The UI must be simple, friendly and safe, with plain wording (not baby talk), few
+  emoji in running text and no sound: a countdown before every go-to, an
   always-visible STOP, and Sun avoidance that can't be turned off.
 - **App name:** a placeholder (`[App name]`). Don't use "Sky Buddy".
 
@@ -98,22 +99,28 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
     selected object starred;
   - **tracking menu**: "Point telescope here" (resumes tracking when already there) and
     "Pause tracking";
-  - location/time, sound on/off (the page speaks its short lines), night mode, **STOP**.
+  - location/time, night mode, **STOP**.
 - **Left panel:** search, filter chips, a sky conditions line (light pollution + Moon),
-  up to six "Tonight's best" tiles (the Moon first, then wow × visibility tonight), and the full
+  "Tonight's best" tiles (everything above the lowest height that shows well, ranked by wow ×
+  visibility tonight; no fixed number), and the full
   object list.
 - **Right panel tabs:**
-  - **Info:** one big sentence for the child, a longer fact, a simulated view for the eyepiece that is
-    in (with a best-eyepiece suggestion), stats, Go to it!
-  - **Drive:** virtual joystick, top-speed slider, **Track this spot**. It doesn't touch the
+  - **Info:** a short fact, a simulated view for the eyepiece that is in (with a best-eyepiece
+    suggestion), stats, the exact numbers in lighter text, Go to it! (also for faint objects).
+  - **Drive:** a Joystick | Arrow buttons switch, a large top-speed slider with Slow / Medium /
+    Fast above it, the game controller section (mock), **Track this spot**. It doesn't touch the
     alignment.
   - **Setup:** minimal. Changes are staged and **Save → Confirm / Cancel** applies them; eyepieces
     can be removed; sky darkness setting.
-- **Overlays:** go-to countdown with Cancel and STOP; a progress card while the telescope moves; an
-  arrival card ("I saw it!" / "I can't see it"); a 5-step alignment wizard; connect dialog.
+- **Overlays:** go-to countdown with Cancel and STOP; a small progress card while the telescope
+  moves; a 5-step alignment wizard (location, level + north, then the targets on a card over the
+  left list as tiles, with a cyan diamond around each on the map; the Moon is allowed but never
+  the default; the second target must be ≥ 40° from the first); connect dialog. Go-tos move in a
+  straight line.
   Toasts appear at the bottom.
 - **Night mode:** a red multiply overlay over everything.
-- **Keyboard:** Space or Esc = STOP, whatever has the focus (except Space in a text box).
+- **Keyboard:** arrow keys drive (hold; two for a diagonal); Space or Esc = STOP, whatever has the
+  focus (except Space in a text box).
 
 ## Equipment facts
 
