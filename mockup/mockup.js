@@ -142,7 +142,7 @@ const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const FILL = Array.from({ length: 1400 }, () => ({ az: rnd() * 360, alt: Math.asin(rnd() * 2 - 1) * R2D, mag: 3.5 + rnd() * 2.8 }));
 
 // ---------------------------------------------------------------- optics (mock)
-const SCOPE = { focal: 660, aperture: 102 };
+const SCOPE = { focal: 1000, aperture: 102 };
 // Eyepieces on hand: H12.5 mm Huygens (came with the scope, AFOV assumed ~40°) and SVBONY SV135 7–21 mm zoom (60° at 7 mm → 40° at 21 mm)
 const H_FL = 12.5;
 const afovFor = (f) => (f === H_FL ? 40 : 40 + ((21 - f) / 14) * 20);
@@ -164,7 +164,7 @@ function eyepieceFor(o) {
   const fits = fitting.length > 0;
   const f = fits ? fitting.reduce((a, b) => (Math.abs(fill(b) - 0.55) < Math.abs(fill(a) - 0.55) ? b : a)) : stops.at(-1);
   void maxMag;
-  return { f, zoom, why: fits ? 'The whole thing fits in the view.' : `Too big to fit: use ${f} mm and look around.` };
+  return { f, zoom, why: fits ? `The whole thing fits at ${f} mm.` : `Too big to fit, even at ${f} mm: look around to see more.` };
 }
 function epNumbers(f) {
   const mag = SCOPE.focal / f;
@@ -178,6 +178,12 @@ const EYEPIECES = [
 // menu entries, sorted by focal length; only eyepieces kept in the *saved* settings
 const epChoices = () => EYEPIECES.filter((e) => savedSettings[e.setting] !== 'off')
   .flatMap((e) => e.stops.map((f) => ({ f, type: e.type, zoom: e.stops.length > 1 }))).sort((a, b) => a.f - b.f);
+// Setup's numbers come from the same place, so they can't go stale
+$('scopeLine').textContent = `${SCOPE.aperture} mm lens · ${SCOPE.focal} mm focal length · f/${(SCOPE.focal / SCOPE.aperture).toFixed(1)}`;
+for (const e of EYEPIECES) {
+  const powers = [...new Set([e.stops.at(-1), e.stops[0]])].map((f) => Math.round(epNumbers(f).mag));
+  document.querySelector(`[data-setting="${e.setting}"]`).closest('.ep-item').querySelector('.ep-power').textContent = `${powers.join('–')}×`;
+}
 const epName = (f) => `${f} mm`;
 
 // ---------------------------------------------------------------- sky conditions (mock)
@@ -477,7 +483,7 @@ function draw() {
     ctx.moveTo(sp[0], sp[1] - r - 14); ctx.lineTo(sp[0], sp[1] - r - 3); ctx.moveTo(sp[0], sp[1] + r + 3); ctx.lineTo(sp[0], sp[1] + r + 14);
     ctx.stroke(); ctx.lineWidth = 1;
     ctx.font = '11px Segoe UI, sans-serif'; ctx.fillStyle = C.scope;
-    ctx.fillText(`🔭 ${tfov.toFixed(1)}° view`, sp[0] + r + 6, sp[1] - r - 2);
+    ctx.fillText(`🔭 ${tfov.toFixed(2)}° view`, sp[0] + r + 6, sp[1] - r - 2);
   }
   if (hidden) {
     // telescope is under the toolbar/panels or off screen: arrow on the edge of the visible map
@@ -700,14 +706,17 @@ function renderInfo() {
 // One plain line under the picture, so that nobody expects a photograph.
 function expectation(o) {
   if (tooFaint(o)) return 'So faint tonight that you may not see it at all.';
-  if (o.type === 'moon') return 'Big and bright, with dark patches and round craters.';
+  const part = epChoices().length && o.size / 60 > epNumbers(state.ep.f).tfov ? 'It is bigger than the view. You will see part of it: ' : '';
+  if (o.type === 'moon') return part ? `${part}dark patches and round craters.` : 'Big and bright, with dark patches and round craters.';
   if (o.type === 'planet') return 'It looks tiny, but it is really there.';
-  if (o.type === 'cluster') return 'Lots of sparkly little stars.';
+  if (o.type === 'cluster') return part ? `${part}${o.size / 60 > 3 * epNumbers(state.ep.f).tfov ? 'a few' : 'lots of'} sparkly stars.` : 'Lots of sparkly little stars.';
   if (o.type === 'star') return o.size ? 'Two bright dots, close together.' : 'A bright dot. Stars always look like dots.';
-  return 'A faint grey smudge.';
+  return part ? `${part}a faint grey smudge.` : 'A faint grey smudge.';
 }
-const PLANET_ZOOM = 8; // planets are drawn this much bigger: to scale, they would be 1–3 pixels in so small a picture
+const PLANET_ZOOM = 8; // planets are drawn this much bigger: to scale, they would be about 4 pixels or less in so small a picture
 const PREVIEW = 140; // px across
+const planetR = (o, tfov) => Math.max(1.5, ((o.size / 60) * (PREVIEW / tfov) * PLANET_ZOOM) / 2); // never too small to see (Uranus)
+const planetTimes = (o, tfov) => Math.round((2 * planetR(o, tfov)) / ((o.size / 60) * (PREVIEW / tfov)));
 function renderEyepiece() {
   const o = state.sel;
   const rec = eyepieceFor(o);
@@ -720,7 +729,7 @@ function renderEyepiece() {
   $('epMain').innerHTML = `With the <b>${epName(state.ep.f)}</b> eyepiece that is in the telescope now`;
   $('epSub').textContent = `${Math.round(mag)}× · ${tfov.toFixed(2)}° view`;
   $('epSee').textContent = expectation(o);
-  $('epScale').textContent = o.type === 'planet' ? `The planet is drawn ${PLANET_ZOOM} times bigger here, to show its shape.` : '';
+  $('epScale').textContent = o.type === 'planet' ? `The planet is drawn ${planetTimes(o, tfov)} times bigger here, to show its shape.` : '';
   $('epBest').innerHTML = `${state.ep.f === rec.f ? '✅ This is the best one for it.' : `⭐ Better: ${rec.zoom ? 'zoom to' : 'use'} <b>${rec.f} mm</b>, then tell the <b>👁️</b> menu at the top.`} <span class="dim">${rec.why}</span>`;
   drawPreview($('epCanvas'), o, tfov);
   draw();
@@ -742,7 +751,7 @@ function drawPreview(cv, o, tfov) {
   c.globalAlpha = 1;
   if (o.type === 'moon') drawMoon(c, R, R, sz / 2);
   else if (planet) {
-    const r = Math.max(1.5, (sz * PLANET_ZOOM) / 2);
+    const r = planetR(o, tfov);
     c.translate(R, R);
     if (o.id === 'venus') drawLit(c, 0, 0, r, 0.46, PLANET_COLOR.venus);
     else disc(0, 0, r, PLANET_COLOR[o.id]);
@@ -964,7 +973,7 @@ function renderArrive() {
   if (step === 'look') {
     title = `Here it is: ${inText(o)}!`;
     pic = epChoices().length ? '<canvas></canvas>' : `<span>${o.icon}</span>`;
-    text = `<b>👁️ ${LOOK}</b><span class="dim small">${expectation(o)}${o.type === 'planet' && epChoices().length ? ` Drawn ${PLANET_ZOOM} times bigger here.` : ''}</span>`;
+    text = `<b>👁️ ${LOOK}</b><span class="dim small">${expectation(o)}${o.type === 'planet' && epChoices().length ? ` Drawn ${planetTimes(o, epNumbers(state.ep.f).tfov)} times bigger here.` : ''}</span>`;
     buttons = `${saw}<button class="big secondary" data-ar="help"><span>🤷</span>I can't see it</button>`;
   } else if (step === 'seen') {
     title = 'Well done!'; pic = '<span>⭐</span>';
@@ -1253,9 +1262,15 @@ const ALIGN_STEPS = [
   { t: 'Done', html: () => `
     <h2>All set! 🎉</h2>
     <div class="illus">🌌</div>
-    <p>Pointing accuracy: <b>about 0.3°</b> — that's well inside your 1.3° view.</p>
+    <p>Pointing accuracy: <b>about 0.3°</b>.${accuracyNote(0.3)}</p>
     <p>Try one of <b>Tonight's best</b> on the left. Tip: if something isn't quite centred after a go-to, center it with the joystick and press <b>📌 Track this spot</b> on the Drive tab.</p>` },
 ];
+// An object that lands `err` degrees from the middle is in view only if half the view is wider than that
+function accuracyNote(err) {
+  const w = wideEyepiece(); if (!w) return '';
+  const { tfov } = epNumbers(w.f), view = `the ${tfov.toFixed(2)}° view at ${w.f} mm`;
+  return err < tfov / 2 ? ` Things should land inside ${view}${w.zoom ? ', so look there first, then zoom in' : ''}.` : ` Things may land just outside ${view}: nudge with the joystick.`;
+}
 function openAlign(i = 0) {
   if (i < 2) align = newAlign();
   if (ALIGN_STEPS[i].card) {

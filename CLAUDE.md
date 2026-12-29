@@ -5,7 +5,7 @@ Context for Claude Code (or a new contributor) picking up this project.
 ## What this is
 
 **nexstar-webhc** is a browser app that replaces the missing hand controller (HC) of a
-**Celestron NexStar 102GT** (102 mm, 660 mm f/6.5 refractor on a single-arm alt-az GT mount). The
+**Celestron NexStar 102GT** (102 mm, 1000 mm f/9.8 refractor on a single-arm alt-az GT mount). The
 browser talks straight to the mount's two motor controllers over the **AUX bus**, using
 **Web Serial** and a USB-UART adapter (FT232RL module + RJ12 cable into the HC socket).
 
@@ -117,10 +117,13 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
 
 ## Equipment facts
 
-- Scope: 102 mm aperture, 660 mm focal length. Max useful magnification ≈ 204×.
+- Scope: 102 mm aperture, 1000 mm focal length, f/9.8. Max useful magnification ≈ 204×.
+  These are Celestron's figures for the 102GT (item 22093), and the label on the tube says 1000 mm
+  (read by Gleb on 28 Dec 2026). An older 102GT from 2004 was a 500 mm f/5 short tube, and the
+  102SLT is 660 mm, so don't take the figure from a catalogue page for a similar name.
 - Eyepieces (both 1.25"):
-  - **SVBONY SV135 7–21 mm zoom**: AFOV 60° at 7 mm to 40° at 21 mm, 31–94×.
-  - **H12.5 mm Huygens** that came with the scope: AFOV assumed ~40°, 53×.
+  - **SVBONY SV135 7–21 mm zoom**: AFOV 60° at 7 mm to 40° at 21 mm, 48–143×.
+  - **H12.5 mm Huygens** that came with the scope: AFOV assumed ~40°, 80×.
 - No Barlow.
 - Adapter: FT232RL USB-UART module (5V/3.3V jumper) + RJ12 6P6C cable.
 

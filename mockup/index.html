@@ -155,16 +155,16 @@
       <fieldset>
         <legend>Telescope</legend>
         <label class="stack">Model <select data-setting="Telescope"><option>NexStar 102GT</option><option>Custom…</option></select></label>
-        <div class="dim small">102 mm lens · 660 mm focal length · f/6.5</div>
+        <div class="dim small" id="scopeLine"></div>
       </fieldset>
       <fieldset>
         <legend>Eyepieces</legend>
         <div class="eplist">
           <div class="ep-item"><input type="checkbox" checked hidden data-setting="H12.5 mm eyepiece" data-on="kept" data-off="removed" />
-            <span><b>12.5 mm</b> · Huygens <span class="dim small">(came with the scope)</span><br><span class="dim small">53× · field ~40°?</span></span>
+            <span><b>12.5 mm</b> · Huygens <span class="dim small">(came with the scope)</span><br><span class="dim small"><span class="ep-power"></span> · field ~40°?</span></span>
             <button class="rm" title="Remove this eyepiece">✕</button></div>
           <div class="ep-item"><input type="checkbox" checked hidden data-setting="SV135 zoom" data-on="kept" data-off="removed" />
-            <span><b>7–21 mm</b> · SV135 zoom <span class="dim small">(SVBONY)</span><br><span class="dim small">31–94× · field 40–60°</span></span>
+            <span><b>7–21 mm</b> · SV135 zoom <span class="dim small">(SVBONY)</span><br><span class="dim small"><span class="ep-power"></span> · field 40–60°</span></span>
             <button class="rm" title="Remove this eyepiece">✕</button></div>
           <div class="ep-item add">＋ Add eyepiece</div>
         </div>

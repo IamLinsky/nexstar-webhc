@@ -167,8 +167,8 @@ data. The real version adds the data loaders, magnitude-limited levels of detail
    "It's behind a tree or a house" offer the next choice. This step shows as a **side card** (over
    the left list; on phones at the top of the map) so the map, joystick and STOP stay usable.
 4. **Second target (optional, recommended).** Choose an object > 60° away in azimuth. Same flow, with **Skip**.
-5. **Done.** Show the estimated pointing error compared with the eyepiece field ("well inside
-   your 1.3° view").
+5. **Done.** Show the estimated pointing error compared with the eyepiece field ("Things should land
+   inside the 0.84° view at 21 mm, so look there first, then zoom in").
 
 Pointing model:
 - One star: azimuth offset + altitude offset (index error).
@@ -321,12 +321,12 @@ the browser's **Gamepad API**, with no driver or install.
   it's moving) instead of snapping. Selecting from the list flies to the object.
 
 ### 5.7 Eyepiece advisor
-Inputs: scope (660 mm, 102 mm), the eyepiece list, and the object's angular size and type.
+Inputs: scope (1000 mm f/9.8, 102 mm), the eyepiece list, and the object's angular size and type.
 Eyepieces on hand:
-- **SVBONY SV135 7–21 mm zoom**, AFOV 40° (at 21 mm) to 60° (at 7 mm): 31× to 94×, true field
-  1.27° to 0.64°. This is the workhorse.
+- **SVBONY SV135 7–21 mm zoom**, AFOV 40° (at 21 mm) to 60° (at 7 mm): 48× to 143×, true field
+  0.84° to 0.42°. This is the workhorse.
 - **H12.5 mm**, 1.25" barrel (came with the thrift-store scope; "H" = Huygens, a simple old two-lens design;
-  AFOV assumed ~40°): 53×, true field ~0.76°. Usable, but the zoom is sharper at the same
+  AFOV assumed ~40°): 80×, true field ~0.50°. Usable, but the zoom is sharper at the same
   power, so the advisor recommends zoom settings and only lists the H12.5 as an alternative.
 - The app keeps a general warning for any eyepiece above ~204× (2× aperture), in case one is
   added later.
@@ -337,9 +337,9 @@ Eyepieces on hand:
 
 | Situation | Suggestion |
 |---|---|
-| Point-like (stars, doubles, planets) | Planets: zoom fully in to 7 mm (94×). Stars: 21 mm to find, then zoom. Cap at 2× aperture (204×) |
+| Point-like (stars, doubles, planets) | Planets: zoom fully in to 7 mm (143×). Stars: 21 mm to find, then zoom. Cap at 2× aperture (204×) |
 | Extended object | Choose the focal length so the object fills ~55% of the true field (TFOV = AFOV ÷ mag) |
-| Larger than the widest field | "Too big to fit: use 21 mm and look around" |
+| Larger than the widest field (0.84°: the Pleiades, Andromeda, Beehive, Orion Nebula, Double Cluster) | "Too big to fit, even at 21 mm: look around to see more". The preview shows only the part that is in view, and its caption says so |
 
 Show the magnification, the true field, the FoV circle on the map, and a **simulated eyepiece
 view** drawn to scale (planets are enlarged, and the page says so). Real DSS imagery via Aladin Lite comes later.

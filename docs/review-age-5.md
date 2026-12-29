@@ -102,7 +102,7 @@ Nothing on this branch was tested on the real telescope or with a real child.
     lit, with Saturn about 46° up. **Proposed** for the real app: a "good first nights" finder and
     a cloud check.
 21. **Tracking has to work before the first night. Needs the mount.** The commands for it are
-    still unverified. Without tracking, Saturn crosses the 7 mm view in about two and a half
+    still unverified. Without tracking, Saturn crosses the 7 mm view in under two
     minutes, which is less than one child's turn at the eyepiece.
 22. **Ways back from small accidents. Proposed.** A "Something's wrong" button with picture
     choices; keeping the laptop awake while connected; picking up after a reload with one tap;
