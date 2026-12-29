@@ -14,6 +14,7 @@ Phase 1: hardware bring-up and protocol verification.
 - [tools/aux-test/](tools/aux-test/): Web Serial test bench (bench self-test, probe, position, hold-to-move, GoTo, raw)
 - [src/nexstar/](src/nexstar/): reusable protocol (`protocol.js`) and Web Serial transport (`transport.js`)
 - [tests/protocol.test.html](tests/protocol.test.html): protocol unit tests (run in a browser)
+- [tests/transport.test.html](tests/transport.test.html): STOP and timing tests for the transport, against a fake serial port (run in a browser)
 
 Phase 2: frontend planning.
 
@@ -44,7 +45,7 @@ python -m http.server 8000 --bind 127.0.0.1
 Then, in Chrome or Edge, open:
 
 - <http://localhost:8000/tools/aux-test/>: the test bench
-- <http://localhost:8000/tests/protocol.test.html>: unit tests
+- <http://localhost:8000/tests/protocol.test.html> and <http://localhost:8000/tests/transport.test.html>: unit tests
 
 ## Bring-up checklist
 

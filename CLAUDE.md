@@ -9,10 +9,11 @@ Context for Claude Code (or a new contributor) picking up this project.
 browser talks straight to the mount's two motor controllers over the **AUX bus**, using
 **Web Serial** and a USB-UART adapter (FT232RL module + RJ12 cable into the HC socket).
 
-- **Target:** a static site (GitHub Pages), run in Chrome or Edge on a laptop (Mac or Windows,
-  TBD). Safari has no Web Serial, and iOS has no wired path at all.
-- **Audience:** a child at early elementary age, with a supervising adult; it's their first
-  telescope. The UI must be simple, friendly and safe: a countdown before every go-to, an
+- **Target:** a static site (GitHub Pages), run in Chrome or Edge on a **Mac** laptop (the users
+  have Apple hardware only; phone/tablet layout is low priority). Safari has no Web Serial, and iOS has no wired path at all.
+- **Audience:** a child at early elementary age (to confirm), with a supervising adult; it's their
+  first telescope. The UI must be simple, friendly and safe, with plain wording (not baby talk), few
+  emoji in running text and no sound: a countdown before every go-to, an
   always-visible STOP, and Sun avoidance that can't be turned off.
 - **App name:** a placeholder (`[App name]`). Don't use "Sky Buddy".
 
@@ -21,9 +22,10 @@ browser talks straight to the mount's two motor controllers over the **AUX bus**
 | Path | What it is |
 |---|---|
 | `src/nexstar/protocol.js` | Pure AUX protocol helpers: frame `encode`, `checksum`, `FrameParser` (resyncs, reports junk and bad checksums), 24-bit position ↔ degrees, `describe`, `hex`/`parseHex`, `DEV`/`MC` tables |
-| `src/nexstar/transport.js` | `AuxBus extends EventTarget`: Web Serial transport with BUSY-line handling, echo check, request/reply matching, retries and serialised requests |
+| `src/nexstar/transport.js` | `AuxBus extends EventTarget`: Web Serial transport with BUSY-line handling, echo check, request/reply matching, retries and serialised requests. **Stop motors with `stop()`**, not a queued MOVE 0: it goes ahead of everything and cancels moves that haven't been sent |
 | `tools/aux-test/` | **Comms test bench** (Phase 1), plain HTML/JS/ES modules |
-| `tests/protocol.test.html` | Browser-run unit tests for `protocol.js` (10 tests, including real bus captures) |
+| `tests/protocol.test.html` | Browser-run unit tests for `protocol.js` (including real bus captures) |
+| `tests/transport.test.html` | Browser-run STOP and timing tests for `transport.js`, against a fake serial port |
 | `mockup/` | **Clickable UI mockup** (Phase 2): static, fake data, simulated mount |
 | `docs/wiring.md` | RJ12 pinout, meter procedure, FT232RL interface circuits (diodes or 74HC125) |
 | `docs/aux-protocol.md` | AUX bus protocol notes, command table, sources, open questions to verify on hardware |
@@ -34,6 +36,8 @@ browser talks straight to the mount's two motor controllers over the **AUX bus**
 | `src/catalog/` | `data.ts` (d3-celestial stars, constellations and Messier from jsDelivr, cached), `objects.ts` (curated objects with kid facts, planets, eyepieces), `scope.svelte.ts` (telescope presets) |
 | `src/app/` | `store.svelte.ts` (app state), `settings.ts` (localStorage), `safety.ts` (daytime, altitude, Sun along the slew path) |
 | `docs/first-night-app-test.md` | Checklist for the first night with the app |
+| `docs/first-night-checklist.md` | Draft one-page checklist for the grown-up: before the child comes out, with the child, when something goes wrong |
+| `docs/review-age-5.md` | Ranked review of the project against "a 5-year-old with a parent": what was built on the `age-5` branch, what is proposed, what needs the mount |
 | `.claude/launch.json` | Preview configs: `static` (Python http.server on port 8000) and `app` (`npm run dev`, Vite on port 5173) |
 
 ## Running it
@@ -58,6 +62,7 @@ left running in the background.
 |---|---|
 | <http://localhost:8000/tools/aux-test/> | Comms test bench (needs the adapter for anything past loading) |
 | <http://localhost:8000/tests/protocol.test.html> | Protocol unit tests (all should pass) |
+| <http://localhost:8000/tests/transport.test.html> | STOP and timing tests (all should pass) |
 | <http://localhost:8000/mockup/> | UI mockup (works without any hardware) |
 
 ## Comms test bench (`tools/aux-test/`)
@@ -65,17 +70,21 @@ left running in the background.
 Verifies host ↔ mount communication and physical movement before any real UI is built. Its
 settings are saved in `localStorage`.
 
-1. **Connection:** Web Serial picker filtered to FTDI (VID 0x0403, PID 0x6001), 19200 8N2.
+1. **Connection:** Web Serial picker filtered to FTDI (VID 0x0403, PID 0x6001) unless
+   "Show all ports" is ticked in Settings, 19200 8N2.
    BUSY output on DTR, RTS or none; option to sense BUSY on CTS. DTR/RTS are released right
-   after open, because Windows asserts DTR when the port opens.
+   after open, because Windows asserts DTR when the port opens. Every connect then sends a STOP to
+   both axes first, in case the mount was still moving.
 2. **Bench self-test** (mount unplugged): *Data echo test* (TX→DATA→RX loop) and
    *BUSY / CTS test*.
 3. **Probe mount:** ping AZM (0x10) and ALT (0x11) for firmware versions; or scan common
    addresses.
 4. **Position:** read both axes (with 2 Hz polling), or set both to 0.
-5. **Manual move:** hold-to-move pad at rate 0–9, with per-axis invert. Keyboard arrows; Space or
-   Esc stops. It also stops on window blur or when the page is hidden.
+5. **Manual move:** hold-to-move pad at rate 1–9 (rate 0 is only sent as the stop), with per-axis
+   invert. Keyboard arrows; Space or
+   Esc stops, whatever has the focus (except Space in a text box). It also stops on window blur, when the page is hidden, or when a move isn't acknowledged.
 6. **GoTo (single axis):** absolute fast or slow, or relative move, polling SLEW_DONE until done.
+   The axis is stopped if it stalls, stops answering, or takes far too long.
 7. **Raw command:** send any MC command or raw bytes. The log has Clear and Copy.
 
 The bring-up checklist is in `README.md`. Wiring and safety are in `docs/wiring.md`: identify
@@ -84,7 +93,7 @@ pins with a meter first, put the module jumper on 5V, and **never connect +12 V*
 ## UI mockup (`mockup/`)
 
 A static, clickable prototype for judging layout, flows and wording. It is **not** the real app.
-The time is fixed (26 Dec 2026, 9 PM EST), the site is fixed (≈ Philadelphia, 40.0°N 75.2°W),
+The time is fixed (26 Dec 2026, 10 PM EST), the site is fixed (≈ Philadelphia, 40.0°N 75.2°W),
 the bright stars and objects are hand-entered, and the mount is simulated. Its features:
 
 - **Sky map** (canvas, stereographic projection, horizon kept level): pan, pinch and wheel zoom;
@@ -102,22 +111,33 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
     "Pause tracking";
   - location/time, night mode, **STOP**.
 - **Left panel:** search, filter chips, a sky conditions line (light pollution + Moon),
-  "Tonight's best" tiles ranked by wow × visibility tonight, and the full object list.
+  "Tonight's best" tiles (everything above the lowest height that shows well, ranked by wow ×
+  visibility tonight; no fixed number), and the full
+  object list.
 - **Right panel tabs:**
-  - **Info:** kid fact, stats, static best-eyepiece suggestion with a simulated eyepiece view,
-    Go to it!
-  - **Drive:** virtual joystick, top-speed slider, **Track this spot**. It doesn't touch the
+  - **Info:** a short fact, a simulated view for the eyepiece that is in (with a best-eyepiece
+    suggestion), stats, the exact numbers in lighter text, Go to it! (also for faint objects).
+  - **Drive:** a Joystick | Arrow buttons switch, a large top-speed slider with Slow / Medium /
+    Fast above it, the game controller section (mock), **Track this spot**. It doesn't touch the
     alignment.
   - **Setup:** minimal. Changes are staged and **Save → Confirm / Cancel** applies them; eyepieces
     can be removed; sky darkness setting.
-- **Overlays:** go-to countdown with Cancel and STOP; a 5-step alignment wizard; connect dialog.
+- **Overlays:** go-to countdown with Cancel and STOP; a small progress card while the telescope
+  moves; a 5-step alignment wizard (location, level + north, then the targets on a card over the
+  left list as tiles, with a cyan diamond around each on the map; the Moon is allowed but never
+  the default; the second target must be ≥ 40° from the first); connect dialog. Go-tos move in a
+  straight line.
   Toasts appear at the bottom.
 - **Night mode:** a red multiply overlay over everything.
-- **Keyboard:** Space or Esc = STOP.
+- **Keyboard:** arrow keys drive (hold; two for a diagonal); Space or Esc = STOP, whatever has the
+  focus (except Space in a text box).
 
 ## Equipment facts
 
-- Scope: 102 mm aperture, 1000 mm focal length (f/9.8; the 660 mm f/6.5 tube is the 102SLT). Max useful magnification ≈ 204×.
+- Scope: 102 mm aperture, 1000 mm focal length, f/9.8. Max useful magnification ≈ 204×.
+  These are Celestron's figures for the 102GT (item 22093), and the label on the tube says 1000 mm
+  (read by Gleb on 28 Dec 2026). An older 102GT from 2004 was a 500 mm f/5 short tube, and the
+  102SLT is 660 mm, so don't take the figure from a catalogue page for a similar name.
 - Eyepieces (both 1.25"):
   - **SVBONY SV135 7–21 mm zoom**: AFOV 60° at 7 mm to 40° at 21 mm, 48–143×.
   - **H12.5 mm Huygens** that came with the scope: AFOV assumed ~40°, 80×.
@@ -136,17 +156,19 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
   - Every sender hears its own echo.
 - **Devices:** AZM 0x10, ALT 0x11, HC 0x0D. This app uses source 0x20.
 - **Commands:**
-  - Confirmed: 0x01 GET_POS, 0x02 GOTO_FAST, 0x04 SET_POS, 0x17 GOTO_SLOW, 0x24/0x25 MOVE ±
-    (rate 0–9), 0xFE GET_VER.
-  - Still to verify on hardware: 0x13 SLEW_DONE, 0x06/0x07 guide rates.
+  - Confirmed: 0x01 GET_POS, 0x02 GOTO_FAST, 0x04 SET_POS, 0x13 SLEW_DONE (on our 102GT,
+    2026-12-28), 0x17 GOTO_SLOW, 0x24/0x25 MOVE ± (rate 0–9), 0xFE GET_VER.
+  - Still to verify on hardware: 0x06/0x07 guide rates.
 - **Positions** are 24-bit fractions of a full turn.
 
 ## Status and next steps
 
 - **Phase 1** (wiring docs + test bench) is done. **Hardware bring-up started 2026-12-28:** the
   cable works, and both MCs answer GET_VERSION with v5.21 (after fixing swapped TX/RX).
-  Next: positions, manual moves and GoTo per the bring-up checklist; record answers in
-  `docs/aux-protocol.md`.
+  Also recorded that day: positions at power-on, the MOVE_POS direction on both axes (that question
+  is only partly answered), and one slow and one fast GoTo, both on AZM.
+  Still open: which source addresses the MCs accept, whether 8N1 works, the guide-rate command and
+  units for tracking, and power-up chatter or keep-alive. Record answers in `docs/aux-protocol.md`.
 - **Phase 2** (plan + mockup) is done and agreed in several review rounds.
 - **Phase 3** (started 2026-12-28) is the real app, per `docs/frontend-plan.md` §8–9. First
   version for a night test: connect (Web Serial, FTDI picker, practice mode), sky map with real
@@ -162,7 +184,7 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
   - Data comes from open sources at runtime (d3-celestial star/constellation JSON, OpenNGC,
     astronomy-engine) rather than being bundled.
   - Build everything against a simulated mount (SimMount) first.
-- **Open questions:** see `docs/frontend-plan.md` §10 (child's age, laptop, light-pollution data
+- **Open questions:** see `docs/frontend-plan.md` §10 (laptop, reading level, light-pollution data
   source).
 
 ## Conventions and gotchas

@@ -3,7 +3,7 @@ import { AuxBus } from '../nexstar/transport.js';
 import { DEV, MC, bytesToPos, degToPos, posToBytes, posToDeg, posToSignedDeg } from '../nexstar/protocol.js';
 import type { AltAz } from '../astro/vec';
 import { Lane } from './lane';
-import type { Axis, Dir, MountDriver } from './types';
+import { Cancelled, type Axis, type Dir, type MountDriver } from './types';
 
 export const FTDI_FILTER = [{ usbVendorId: 0x0403, usbProductId: 0x6001 }];
 const ADDR: Record<Axis, number> = { az: DEV.AZM, alt: DEV.ALT };
@@ -31,6 +31,8 @@ export class AuxMount implements MountDriver {
     m.bus.setOptions({ replyTimeoutMs: 300, retries: 1 });
     await m.bus.open(port, { baudRate: 19200, stopBits: 2 });
     (navigator as any).serial?.addEventListener('disconnect', m.onDisconnect);
+    // the transport reports a port that stopped working (cable pulled, adapter gone)
+    m.bus.addEventListener('lost', () => m.fail('the connection was lost'));
     const [az, alt] = [await m.version(DEV.AZM), await m.version(DEV.ALT)];
     if (!az || !alt) {
       await m.close();
@@ -57,6 +59,7 @@ export class AuxMount implements MountDriver {
   private req(axis: Axis, cmd: number, data: number[] = [], opts: object = {}) {
     if (this.lost) return Promise.resolve(null);
     return this.bus.request(ADDR[axis], cmd, data, opts).catch((e: Error) => {
+      if (e.name === 'CancelledError') throw new Cancelled(); // a STOP overtook this move
       if (/not connected|closed|lost/i.test(e.message)) this.fail(e.message);
       throw e;
     });
@@ -103,18 +106,20 @@ export class AuxMount implements MountDriver {
     return this.lane.run(async () => !!(await this.req(axis, cmd, [(q >> 8) & 0xff, q & 0xff])));
   }
 
-  stop() {
-    return this.lane.urgent(async () => {
-      // MOVE rate 0 stops a move, a go-to and a variable rate on the MC.
-      const a = await this.req('az', MC.MOVE_POS, [0], { retries: 3 }).catch(() => null);
-      const b = await this.req('alt', MC.MOVE_POS, [0], { retries: 3 }).catch(() => null);
-      if (this.rateUsed) {
-        // also zero any variable rate (experimental tracking mode)
-        for (const k of ['az', 'alt'] as Axis[]) await this.req(k, MC.SET_POS_GUIDERATE, [0, 0], { retries: 0 }).catch(() => null);
-        this.rateUsed = false;
-      }
-      return !!a && !!b;
-    });
+  /**
+   * The transport's STOP: it goes ahead of everything on the bus, drops moves that haven't been sent,
+   * and always settles within a few seconds (false = an axis didn't confirm). Our own queue is
+   * cleared too, so nothing waiting here starts the motors again.
+   */
+  async stop() {
+    this.lane.cancelAll();
+    const acks: boolean[] = await this.bus.stop([DEV.AZM, DEV.ALT]);
+    if (this.rateUsed) {
+      // also zero any variable rate (experimental tracking mode)
+      this.rateUsed = false;
+      for (const k of ['az', 'alt'] as Axis[]) this.lane.run(() => this.req(k, MC.SET_POS_GUIDERATE, [0, 0], { retries: 0 })).catch(() => {});
+    }
+    return acks.every(Boolean);
   }
 
   async close() {

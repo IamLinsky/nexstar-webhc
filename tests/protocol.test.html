@@ -26,6 +26,24 @@ t('checksum makes LEN..CHK sum to zero', () => {
   is(f.slice(1).reduce((a, b) => (a + b) & 0xff, 0), 0);
 });
 t('GET_VERSION frame', () => eq(P.encode(0x20, 0x10, 0xfe), P.parseHex('3B 03 20 10 FE CF')));
+t('parseHex keeps separated tokens as separate bytes', () => {
+  for (const s of ['1 2', '0x1 0x2', '1,2', ' 1 , 2 ']) eq(P.parseHex(s), [1, 2]);
+  eq(P.parseHex('3B04 D'), [0x3b, 0x04, 0x0d]);
+});
+t('parseHex refuses an odd-length token, even if the total is even', () => {
+  for (const s of ['123', '123 4', '0x123 0x4']) {
+    let threw = false;
+    try { P.parseHex(s); } catch { threw = true; }
+    if (!threw) throw new Error(`"${s}" was accepted`);
+  }
+});
+t('parseHex refuses text that is not hex', () => {
+  for (const s of ['zz', '10 zz', '0x', '1G2']) {
+    let threw = false;
+    try { P.parseHex(s); } catch { threw = true; }
+    if (!threw) throw new Error(`"${s}" was accepted`);
+  }
+});
 t('parser decodes back-to-back frames split across chunks', () => {
   const p = new P.FrameParser();
   const a = P.encode(0x0d, 0x11, 0x24, [9]), b = P.encode(0x11, 0x0d, 0x24, [1]);
@@ -60,6 +78,32 @@ t('position conversions', () => {
 t('describe', () => {
   const f = new P.FrameParser().push(P.encode(0x10, 0x20, 0x01, [0x40, 0, 0])).frames[0];
   if (!P.describe(f).includes('90.0000°')) throw new Error(P.describe(f));
+});
+t('flush delivers a good frame held back by a stray frame start, and reports the stray bytes', () => {
+  const p = new P.FrameParser();
+  const good = P.encode(0x10, 0x20, 0x01, [1, 2, 3]);
+  const r1 = p.push([0x3b, 0x0d, ...good]);
+  is(r1.frames.length + r1.junk.length + r1.bad.length, 0); is(p.waiting, true);
+  const r2 = p.flush();
+  is(r2.frames.length, 1); eq(r2.frames[0].raw, good);
+  eq(r2.junk.flat(), [0x3b, 0x0d]); is(r2.bad.length, 0); is(p.waiting, false);
+});
+t('flush gets past a frame with a bad checksum', () => {
+  const p = new P.FrameParser();
+  const bad = [...P.encode(0x10, 0x20, 0x24)]; bad[bad.length - 1] ^= 0x55;
+  p.push([0x3b, 0x0d, ...bad, ...P.encode(0x11, 0x20, 0x24)]); // 14 bytes: not enough for LEN 0x0D
+  const r = p.flush();
+  is(r.frames.length, 1); is(r.frames[0].src, 0x11);
+  is(r.bad.length, 1); eq(r.bad[0], bad); is(p.waiting, false);
+});
+t('flush reports a cut-off frame as junk, and the next frame parses at once', () => {
+  const p = new P.FrameParser();
+  const good = P.encode(0x10, 0x20, 0x01, [1, 2, 3]);
+  p.push(good.slice(0, 6));
+  const r = p.flush();
+  is(r.frames.length, 0); eq(r.junk.flat(), good.slice(0, 6));
+  is(p.push(good).frames.length, 1);
+  is(p.flush().junk.length, 0); // nothing held, nothing to report
 });
 
 out.innerHTML += `\n${pass} passed, ${fail} failed\n`;
