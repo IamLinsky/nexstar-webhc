@@ -361,9 +361,15 @@ export class MountController {
   }
 
   // ------------------------------------------------------------------ tracking
+  /** Where the motors were when tracking began, so the app can show that they really move. */
+  trackStart = $state.raw<{ t0: number; enc: AltAz } | null>(null);
+  /** Goes up by one each time tracking sends its correction (for the blinking dot). */
+  trackSteps = $state(0);
+
   startTracking(t: Target, my = ++this.op) {
     this.tracking = t;
     this.trackPaused = null;
+    this.trackStart = this.enc ? { t0: Date.now(), enc: { ...this.enc } } : null;
     this.trackLoop(t, my);
   }
 
@@ -417,6 +423,7 @@ export class MountController {
             if (Math.abs(c - lastRate[k]) > 0.5) await d.setRate(k, c);
             lastRate[k] = c;
           }
+          this.trackSteps++;
           await sleep(1000);
         } else {
           // Plan B: small slow go-tos to where the target will be in 1.5 s
@@ -424,6 +431,7 @@ export class MountController {
           await d.gotoAxis('az', e.az, false);
           if (my !== this.op) return;
           await d.gotoAxis('alt', e.alt, false);
+          this.trackSteps++;
           await sleep(2000);
         }
       }
@@ -467,18 +475,19 @@ export class MountController {
       az = Math.max(-cap, Math.min(cap, az));
     }
     const was = this.joyActive;
-    this.joy = { az, alt };
-    this.joyBeat = performance.now();
     const active = az !== 0 || alt !== 0;
     if (active && !was) {
-      // manual driving pauses go-to and tracking; remember what it was following
+      // manual driving pauses go-to and tracking; remember what it was following.
+      // halt() clears the joystick state too, so it must come before the new request is set
+      // (otherwise the drive looks finished at once, and auto-resume restarts tracking in a loop).
       this.preDrive = this.tracking;
       this.driveCount++;
       if (this.slewing || this.tracking) this.halt();
       this.joyActive = true;
-      this.joyBeat = performance.now();
       this.joyTimer = setInterval(() => this.joyTick(), 100);
     }
+    this.joy = { az, alt };
+    this.joyBeat = performance.now();
     this.joyTick();
   }
 

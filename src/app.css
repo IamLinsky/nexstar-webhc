@@ -360,3 +360,8 @@ body:has(#aligncard) #left { visibility: hidden; }
 /* cable wrap prompt and readout */
 .wrapbox { max-width: 520px; }
 .wrapline.warn { color: var(--warn); }
+
+/* tracking: the chip's dot blinks at every correction; the Drive tab shows how far the motors moved */
+@keyframes blink { 0% { box-shadow: 0 0 0 0 rgba(47,191,113,.9); } 100% { box-shadow: 0 0 0 7px rgba(47,191,113,0); } }
+.dot.blink { animation: blink .8s ease-out 1; }
+.trackline { color: var(--ok); }

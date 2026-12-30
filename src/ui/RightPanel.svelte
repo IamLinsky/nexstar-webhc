@@ -116,6 +116,17 @@
     <div class="readout">
       {#if sky}<div>Pointing <b>{Math.round(sky.alt)}° up · {compass(sky.az)}</b></div>{/if}
       {#if mount.enc}<div class="dim small mono">Motors: Az {mount.enc.az.toFixed(3)}° · Alt {mount.enc.alt.toFixed(3)}°</div>{/if}
+      {#if mount.tracking && mount.trackStart && mount.enc}
+        {@const secs = Math.max(1, (app.now.getTime() - mount.trackStart.t0) / 1000)}
+        {@const daz = ((mount.enc.az - mount.trackStart.enc.az + 540) % 360) - 180}
+        {@const dalt = mount.enc.alt - mount.trackStart.enc.alt}
+        {@const sgn = (x: number) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(3)}
+        <div class="small trackline">
+          Tracking {mount.tracking.name} for {Math.floor(secs / 60)}:{String(Math.floor(secs % 60)).padStart(2, '0')}.
+          Motors moved Az {sgn(daz)}°, Alt {sgn(dalt)}°
+          <span class="dim">({((daz * 3600) / secs).toFixed(1)}″/s, {((dalt * 3600) / secs).toFixed(1)}″/s)</span>
+        </div>
+      {/if}
       {#if mount.connected}
         <div class="small wrapline" class:warn={Math.abs(mount.azTurn) > app.settings.wrapLimit * 0.8}>
           Cable: {Math.abs(mount.azTurn) < 1 ? 'straight (at home)' : `wound ${Math.round(Math.abs(mount.azTurn))}° ${mount.azTurn > 0 ? 'clockwise' : 'anticlockwise'} from home`} (limit {app.settings.wrapLimit}°)

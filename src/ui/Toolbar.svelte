@@ -74,7 +74,7 @@
       👁 {app.settings.eyepiece} mm ▾{#if best && best !== app.settings.eyepiece}<span class="tipdot"></span>{/if}
     </button>
     <button class="chip menu-btn {trackText.cls}" onclick={(e) => open('track', e)} title="Telescope status">
-      <span class="dot" class:pulse={!!mount.slewing}></span>{trackText.verb}{#if trackText.name}<span class="dim">{trackText.name}</span>{/if} ▾
+      {#key mount.trackSteps}<span class="dot" class:pulse={!!mount.slewing} class:blink={!!mount.tracking}></span>{/key}{trackText.verb}{#if trackText.name}<span class="dim">{trackText.name}</span>{/if} ▾
     </button>
   </div>
   {#if pad.connected}
