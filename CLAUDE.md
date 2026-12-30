@@ -37,7 +37,8 @@ browser talks straight to the mount's two motor controllers over the **AUX bus**
 | `docs/first-night-app-test.md` | Checklist for the first night with the app |
 | `docs/first-night-checklist.md` | Draft one-page checklist for the grown-up: before the child comes out, with the child, when something goes wrong |
 | `docs/review-age-5.md` | Ranked review of the project against "a 5-year-old with a parent": what was built on the `age-5` branch, what is proposed, what needs the mount |
-| `.claude/launch.json` | Preview configs: `static` (Python http.server on port 8000) and `app` (`npm run dev`, Vite on port 5173) |
+| `.github/workflows/pages.yml` | Builds and deploys the app to GitHub Pages on every push to `main` |
+| `.claude/launch.json` | Preview configs: `static` (Python http.server on port 8000), `app` (`npm run dev`, port 5173) and `preview` (`npm run preview`, the production build on port 4173) |
 
 ## Running it
 
@@ -179,9 +180,13 @@ The real app. It replaced the Phase 2 mockup, which was deleted once the app was
   Round 3 (2026-12-30): driving by direction (exact in variable-rate mode), toolbar clouds and
   light-pollution chips, Go to it greyed while on target, alignment guards (degenerate second target,
   non-finite positions, queued commands dropped on halt), cable-wrap limit with Unwrap / Continue.
-  Not yet: GitHub Pages workflow (paused for a local test), PWA/offline; phone layout last.
+  GitHub Pages (2026-12-30): `.github/workflows/pages.yml` (push to `main` → npm ci, test, build,
+  deploy), Pages enabled with source "GitHub Actions", site https://iamlinsky.github.io/nexstar-webhc/.
+  `npm run preview` serves the build at http://localhost:4173/nexstar-webhc/. The repo is public;
+  ruleset "protect main" lets only the repo admin update `main` (PRs need 1 review; admin bypasses).
+  Not yet: PWA/offline; phone layout last.
   - Stack: Vite + TypeScript + Svelte 5 (+ `vite-plugin-pwa` later), deployed to GitHub Pages
-    by GitHub Actions (workflow not written yet).
+    by GitHub Actions.
   - Node is for development only. Run `npm run dev` only while working, and stop it after.
   - Tracking: default is a small GOTO_SLOW every 2 s (plan B). Variable rate (0x06/0x07,
     2 bytes, ¼″/s as in libnexstar) is experimental until *Test the rate command* passes.

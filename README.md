@@ -32,6 +32,22 @@ npm run dev
 
 Open <http://localhost:5173> in Chrome or Edge. Ctrl+C stops it. `npm test` runs the unit tests.
 
+## The published site
+
+<https://iamlinsky.github.io/nexstar-webhc/> (Chrome or Edge). `.github/workflows/pages.yml` builds and
+deploys it on every push to `main` (or from the Actions tab). To try the production build first:
+
+```powershell
+npm run build
+```
+
+```powershell
+npm run preview
+```
+
+and open <http://localhost:4173/nexstar-webhc/>. The cloud forecast key is not built into the site:
+paste it in Setup on each device (a local build does pick it up from `.env.local`).
+
 ## Run the test bench without Node
 
 Web Serial needs a secure context (`https://` or `http://localhost`), and ES modules don't load
