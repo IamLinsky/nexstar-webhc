@@ -4,7 +4,6 @@
   import { compass } from '../astro/vec';
   import { position, type ObjType, type SkyObject } from '../catalog/objects';
   import { seeing } from '../catalog/advisor';
-  import WeatherCard from './WeatherCard.svelte';
 
   let { onShow }: { onShow: (o: SkyObject) => void } = $props();
 
@@ -65,10 +64,7 @@
       <button class="fchip" class:on={filter === k} onclick={() => (filter = k)}>{label}</button>
     {/each}
   </div>
-  <button class="skycond" title="How dark is the sky tonight? (set in Setup)" onclick={() => (app.panel = 'setup')}>
-    <b>{app.sky.name}</b> · Moon {moon.illum}% lit, {moon.up ? 'up' : 'down'} <span class="dim">({moon.name.toLowerCase()})</span>
-  </button>
-  <WeatherCard />
+  <div class="skycond">Moon {moon.illum}% lit, {moon.up ? 'up now' : 'down'} <span class="dim">({moon.name.toLowerCase()})</span></div>
   {#if app.dataError}<div class="err">{app.dataError}</div>{:else if !app.data}<div class="loading">Loading stars and objects…</div>{/if}
 
   {#if !q && best.length}

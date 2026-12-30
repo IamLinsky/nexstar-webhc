@@ -22,6 +22,8 @@ export interface MountDriver {
   setRate(axis: Axis, arcsecPerSec: number): Promise<boolean>;
   /** Stop both axes now. Jumps ahead of anything waiting. true = both acknowledged. */
   stop(): Promise<boolean>;
+  /** Drop commands that are queued but not sent yet (when driving or a new go-to takes over). */
+  cancelPending(): void;
   close(): Promise<void>;
   /** Called once if the connection is lost (cable pulled, adapter gone). */
   onLost?: (why: string) => void;

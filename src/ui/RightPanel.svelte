@@ -3,7 +3,7 @@
   import { mount } from '../mount/controller.svelte';
   import { checkGoto } from '../app/safety';
   import { SkyFrame } from '../astro/sky';
-  import { compass } from '../astro/vec';
+  import { compass, sep } from '../astro/vec';
   import { azOffset } from '../astro/pointing';
   import { SCOPE, TELESCOPES, TYPE_LABEL, epNumbers, position } from '../catalog/objects';
   import Joystick from './Joystick.svelte';
@@ -25,6 +25,9 @@
     if (!mount.connected) return { ok: false, why: 'Connect the telescope (or Practice) first.' };
     if (!mount.model.stars.length) return { ok: false, why: 'Align the telescope first (Align, in the toolbar).' };
     if (mount.slewing) return { ok: false, why: `Going to ${mount.slewing}…` };
+    // already there (just arrived, or tracking it): nothing to do until the telescope is moved off it
+    const scope = mount.scopeSky;
+    if (scope && sep(scope, selPos) < epNumbers(app.settings.eyepiece).tfov / 2) return { ok: false, why: '', onIt: true };
     return checkGoto({ frame: new SkyFrame(new Date(), app.site), model: mount.model, enc: mount.enc, target: selPos, altLimit: app.settings.altLimit, practice: mount.status === 'sim' });
   });
 
@@ -85,6 +88,7 @@
       <!-- always on screen: only the part above scrolls -->
       <div class="actions pinned">
         {#if gotoCheck.why}<div class="visibility" class:bad={!gotoCheck.ok}>{gotoCheck.why}</div>{/if}
+        {#if 'onIt' in gotoCheck}<div class="dim small">The telescope is pointing at it.</div>{/if}
         <button class="big go" disabled={!gotoCheck.ok} onclick={goto}>Go to it</button>
       </div>
     {:else}

@@ -87,11 +87,7 @@ class GamepadInput {
     const mag = Math.min(1, Math.hypot(rx, ry));
     const top = this.speedHold ?? a.topSpeed();
     if (mag > DEAD) {
-      const rate = Math.max(1, Math.round(((mag - DEAD) / (1 - DEAD)) * (top - 1) + 1));
-      const ang = Math.atan2(-ry, rx);
-      const ax = Math.abs(Math.cos(ang)) > 0.38 ? Math.sign(Math.cos(ang)) * rate : 0;
-      const ay = Math.abs(Math.sin(ang)) > 0.38 ? Math.sign(Math.sin(ang)) * rate : 0;
-      mount.setJoystick(ax, ay); // called every frame: the watchdog sees a steady heartbeat
+      mount.setDrive(rx, -ry, top); // any direction; called every frame, so the watchdog sees a steady heartbeat
       this.driving = true;
     } else if (this.driving) {
       mount.releaseJoystick();

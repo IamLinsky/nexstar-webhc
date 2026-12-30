@@ -51,7 +51,8 @@
       altLimit: app.settings.altLimit,
       alignTarget: app.align?.target?.o ?? null,
       alignTargets: app.alignTargets,
-      practiceTrue: mount.status === 'sim' ? mount.practiceTrueSky : null,
+      // practice only, and only while aligning: where the pretend telescope really points
+      practiceTrue: mount.status === 'sim' && app.align?.step === 'star' ? mount.practiceTrueSky : null,
     });
     app.mapCentre = { az: view.az, alt: view.alt };
     fovText = view.fov < 10 ? `${view.fov.toFixed(1)}°` : `${Math.round(view.fov)}°`;

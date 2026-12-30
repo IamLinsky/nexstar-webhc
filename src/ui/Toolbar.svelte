@@ -4,13 +4,33 @@
   import { epChoices, epLabel, epNumbers, maxUsefulMag } from '../catalog/objects';
   import { eyepieceFor } from '../catalog/advisor';
   import { pad, PAD_NAMES } from '../app/gamepad.svelte';
+  import { weather } from '../app/weather.svelte';
+  import { LP_CREDIT } from '../catalog/lightpollution';
+  import WeatherCard from './WeatherCard.svelte';
+  import { onMount } from 'svelte';
+
+  onMount(() => weather.start());
+  // a new key or a new location: fetch again
+  $effect(() => {
+    void [weather.key, app.site.lat, app.site.lon];
+    weather.load();
+  });
+  // the clouds chip: cloud cover now, with a hint of what's coming
+  const wx = $derived.by(() => {
+    const f = weather.f;
+    if (!weather.key) return { icon: '☁️', text: 'Clouds?' };
+    if (weather.err) return { icon: '☁️', text: '—' };
+    if (!f) return { icon: '☁️', text: '…' };
+    const c = Math.round(f.now.cloud * 100);
+    return { icon: f.now.precip >= 0.5 ? '🌧️' : c < 30 ? '✨' : c < 70 ? '⛅' : '☁️', text: `${c}%` };
+  });
 
   let { onFollow, onPointHere, onStop }: { onFollow: (m: 'free' | 'scope') => void; onPointHere: () => void; onStop: () => void } = $props();
 
-  let menu = $state<null | 'ep' | 'track'>(null);
+  let menu = $state<null | 'ep' | 'track' | 'wx' | 'lp'>(null);
   let menuPos = $state({ left: 0, top: 0 });
 
-  function open(which: 'ep' | 'track', e: MouseEvent) {
+  function open(which: 'ep' | 'track' | 'wx' | 'lp', e: MouseEvent) {
     if (menu === which) return (menu = null);
     const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
     menuPos = { left: Math.min(b.left, window.innerWidth - 300), top: b.bottom + 6 };
@@ -62,6 +82,8 @@
       <span class="dot"></span>🎮 {PAD_NAMES[pad.family]}{#if pad.speedHold}<span class="dim">{pad.speedHold === 3 ? ' slow' : ' fast'}</span>{/if}
     </button>
   {/if}
+  <button class="chip menu-btn" onclick={(e) => open('wx', e)} title="Cloud forecast">{wx.icon} {wx.text}</button>
+  <button class="chip menu-btn" onclick={(e) => open('lp', e)} title="Light pollution at your location">🏙️ <span class="loc">{app.sky.name.replace(' sky', '')}</span>{#if app.lp && app.settings.sky === 'auto'} <span class="dim small">{app.lp.sqm.toFixed(1)}</span>{/if}</button>
   <button class="chip" onclick={() => (app.dialog = 'location')} title="Location and time">
     📍 <span class="loc">{app.settings.site ? (app.settings.site.label ?? 'Here') : 'Set location'}</span> {timeText}
   </button>
@@ -80,6 +102,27 @@
         {#if n.mag > maxUsefulMag()}<span class="warnt">too much zoom for this telescope</span>{/if}
       </button>
     {/each}
+  </div>
+{/if}
+
+{#if menu === 'wx'}
+  <div class="menu glass-solid wxmenu" style="left:{menuPos.left}px; top:{menuPos.top}px">
+    <WeatherCard onSetup={() => { menu = null; app.panel = 'setup'; }} />
+  </div>
+{/if}
+
+{#if menu === 'lp'}
+  <div class="menu glass-solid" style="left:{menuPos.left}px; top:{menuPos.top}px">
+    <h4>Light pollution</h4>
+    <div class="note"><b>{app.sky.name}</b>{#if app.sky.detail}: {app.sky.detail}{/if}.</div>
+    {#if app.lp && app.settings.sky === 'auto'}
+      <div class="note">Light pollution is {app.lp.ratio.toFixed(1)} × the natural sky brightness here. Darker skies (higher numbers, up to about 22) show faint galaxies and nebulae better.</div>
+    {:else if app.settings.sky !== 'auto'}
+      <div class="note">Set by hand in Setup.</div>
+    {/if}
+    <div class="note">Faint objects that will be hard to see are marked in the lists.</div>
+    <button onclick={() => { menu = null; app.panel = 'setup'; }}>Change in Setup</button>
+    <div class="note small">{LP_CREDIT}.</div>
   </div>
 {/if}
 

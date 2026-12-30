@@ -54,8 +54,8 @@
   function sendKeys() {
     let x = 0, y = 0;
     for (const k of held) { x += KEYS[k][0]; y += KEYS[k][1]; }
-    const s = app.settings.topSpeed;
-    mount.setJoystick(x * s, y * s);
+    const l = Math.hypot(x, y) || 1; // two arrows: a diagonal at full speed
+    mount.setDrive(x / l, y / l, app.settings.topSpeed);
   }
   function onKeyDown(e: KeyboardEvent) {
     if (e.key === 'Escape' || (e.key === ' ' && !(e.target as HTMLElement).matches('input[type=text], input[type=search], input:not([type])'))) {
@@ -63,9 +63,12 @@
       estop();
       return;
     }
-    if ((e.target as HTMLElement).matches('input, select, textarea')) return;
-    if (KEYS[e.key] && !e.repeat && mount.connected) {
-      e.preventDefault();
+    // arrows always drive the telescope, also when a slider, tick box or button has the focus
+    // (preventDefault stops the slider from moving); only text boxes and menus keep them
+    if ((e.target as HTMLElement).matches('input[type=text], input[type=search], input[type=number], input[type=password], input:not([type]), select, textarea')) return;
+    if (!KEYS[e.key]) return;
+    e.preventDefault(); // every press, repeats included, so a focused slider never moves
+    if (!e.repeat && mount.connected) {
       held.add(e.key);
       sendKeys();
       keyBeat ??= setInterval(sendKeys, 200);

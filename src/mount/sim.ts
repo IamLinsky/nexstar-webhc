@@ -3,7 +3,7 @@
 // Motor positions behave like the real ones (0 at power-on, az wraps at 360).
 import { mulMM, rotZ, type AltAz, type Mat3 } from '../astro/vec';
 import { skyToEnc, type Model } from '../astro/pointing';
-import { GOTO_FAST_DPS, GOTO_SLOW_DPS, RATE_DPS, type Axis, type Dir, type MountDriver } from './types';
+import { Cancelled, GOTO_FAST_DPS, GOTO_SLOW_DPS, RATE_DPS, type Axis, type Dir, type MountDriver } from './types';
 
 type AxisState = { pos: number; vel: number; goal: number | null; speed: number; rateDps: number };
 
@@ -66,8 +66,15 @@ export class SimMount implements MountDriver {
     this.ax.alt.pos = p.alt;
     return true;
   }
+  // Commands "in flight" (waiting out the bus delay) are dropped when cancelPending() is called.
+  private gen = 0;
+  cancelPending() {
+    this.gen++;
+  }
   async gotoAxis(axis: Axis, deg: number, fast: boolean) {
+    const g = this.gen;
     await this.wait();
+    if (g !== this.gen) throw new Cancelled();
     const a = this.ax[axis];
     a.vel = 0;
     a.rateDps = 0;
@@ -89,7 +96,9 @@ export class SimMount implements MountDriver {
     return true;
   }
   async setRate(axis: Axis, arcsecPerSec: number) {
+    const g = this.gen;
     await this.wait();
+    if (g !== this.gen) throw new Cancelled();
     const a = this.ax[axis];
     a.goal = null;
     a.vel = 0;

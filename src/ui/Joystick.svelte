@@ -8,16 +8,9 @@
   let held = false;
   let beat: ReturnType<typeof setInterval> | null = null;
 
-  /** Deflection → signed rates. Speed grows with distance from the centre, up to the top speed. */
+  /** The stick's direction and distance from the centre (speed grows with distance, up to the top speed). */
   function send() {
-    const top = app.settings.topSpeed;
-    const mag = Math.min(1, Math.hypot(knob.x, knob.y));
-    if (mag < 0.15) return mount.setJoystick(0, 0);
-    const rate = Math.max(1, Math.round(((mag - 0.15) / 0.85) * (top - 1) + 1));
-    const ang = Math.atan2(-knob.y, knob.x);
-    const ax = Math.abs(Math.cos(ang)) > 0.38 ? Math.sign(Math.cos(ang)) * rate : 0;
-    const ay = Math.abs(Math.sin(ang)) > 0.38 ? Math.sign(Math.sin(ang)) * rate : 0;
-    mount.setJoystick(ax, ay);
+    mount.setDrive(knob.x, -knob.y, app.settings.topSpeed); // screen y grows downwards
   }
 
   function at(e: PointerEvent) {
@@ -55,7 +48,7 @@
     if (!mount.connected) return app.say('Connect the telescope (or Practice) first.');
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    const s = () => mount.setJoystick(ax * app.settings.topSpeed, ay * app.settings.topSpeed);
+    const s = () => mount.setDrive(ax, ay, app.settings.topSpeed);
     s();
     arrowBeat = setInterval(s, 200);
   }

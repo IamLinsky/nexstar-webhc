@@ -5,7 +5,7 @@ import { SkyFrame, type Site } from '../astro/sky';
 import { dAz, sep, type AltAz } from '../astro/vec';
 import { AuxMount } from './auxmount';
 import { SimMount } from './sim';
-import { Cancelled, GOTO_FAST_DPS, type Axis, type Dir, type MountDriver } from './types';
+import { Cancelled, GOTO_FAST_DPS, RATE_DPS, type Axis, type Dir, type MountDriver } from './types';
 
 /** Something to point at: its apparent (refracted) sky position at any moment. */
 export type Target = { name: string; id?: string; at: (f: SkyFrame) => AltAz };
@@ -13,6 +13,24 @@ export type Target = { name: string; id?: string; at: (f: SkyFrame) => AltAz };
 type Status = 'none' | 'connecting' | 'aux' | 'sim';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Speed for a fractional rate level 1..9, between the MOVE rates (they roughly double per step). */
+function rateSpeed(level: number): number {
+  const lo = Math.max(1, Math.floor(level)), hi = Math.min(9, lo + 1), f = level - lo;
+  return Math.exp(Math.log(RATE_DPS[lo]) * (1 - f) + Math.log(RATE_DPS[hi]) * f);
+}
+/** The MOVE rate 0..9 closest to a speed (on a log scale); 0 below half of rate 1. */
+function nearestRate(v: number): number {
+  if (v < RATE_DPS[1] * 0.5) return 0;
+  let best = 1;
+  for (let i = 2; i <= 9; i++) if (Math.abs(Math.log(v / RATE_DPS[i])) < Math.abs(Math.log(v / RATE_DPS[best]))) best = i;
+  return best;
+}
+
+/** A usable pointing model: every number finite. */
+function modelOk(m: Model): boolean {
+  return m.R.every((row) => row.every(Number.isFinite)) && Number.isFinite(m.zAlt);
+}
 
 export class MountController {
   status = $state<Status>('none');
@@ -168,6 +186,8 @@ export class MountController {
   /** Cancel every automatic action (no bus traffic). */
   private halt() {
     this.op++;
+    // anything the go-to or tracking loop queued must not run after this
+    this.driver?.cancelPending();
     this.slewing = null;
     this.slewTarget = null;
     this.slewPhase = null;
@@ -185,6 +205,8 @@ export class MountController {
     const d = this.driver;
     if (!d) return true;
     const ok = await d.stop().catch(() => false);
+    this.sentMove = { az: 0, alt: 0 }; // STOP zeroed both axes on the motors
+    this.sentRate = { az: 0, alt: 0 };
     if (!ok) this.onEvent('STOP was not confirmed by both motors. If it keeps moving, switch the telescope off.', 'error');
     return ok;
   }
@@ -266,7 +288,9 @@ export class MountController {
     }
   }
 
+  /** Keep go-tos off the hard stops, and never send a position that isn't a number. */
   private clampEnc(e: AltAz): AltAz {
+    if (!Number.isFinite(e.az) || !Number.isFinite(e.alt)) throw new Error('the pointing model gave no valid position: redo the alignment');
     return { az: e.az, alt: Math.max(-2, Math.min(88, e.alt)) };
   }
 
@@ -328,6 +352,7 @@ export class MountController {
           const err = { az: dAz(this.enc.az, e0.az) * 3600, alt: (e0.alt - this.enc.alt) * 3600 };
           const cmd = { az: rate.az + 0.3 * err.az, alt: rate.alt + 0.3 * err.alt };
           for (const k of ['az', 'alt'] as Axis[]) {
+            if (my !== this.op) return;
             const c = Math.max(-3600, Math.min(3600, cmd[k]));
             if (Math.abs(c - lastRate[k]) > 0.5) await d.setRate(k, c);
             lastRate[k] = c;
@@ -337,6 +362,7 @@ export class MountController {
           // Plan B: small slow go-tos to where the target will be in 1.5 s
           const e = this.clampEnc(skyToEnc(this.model, t.at(this.frame(new Date(Date.now() + 1500)))));
           await d.gotoAxis('az', e.az, false);
+          if (my !== this.op) return;
           await d.gotoAxis('alt', e.alt, false);
           await sleep(2000);
         }
@@ -347,24 +373,43 @@ export class MountController {
   }
 
   // ------------------------------------------------------------------ joystick
-  private joy = { az: 0, alt: 0 }; // signed rates −9..9
+  // The stick gives a direction and how far it's pushed. That becomes a speed on the sky, split
+  // between the axes in proportion, so the telescope goes the way the stick points. Azimuth moves the
+  // view less the higher it points (by cos alt), so that part is scaled up to match.
+  //   Variable-rate mode: each axis gets exactly its speed (any direction).
+  //   Fixed-speed mode: each axis gets the nearest of the 9 MOVE rates (many directions, in steps).
+  private joy = { az: 0, alt: 0 }; // wanted motor speeds, degrees per second (signed)
   private preDrive: Target | null = null; // what it was following before the stick took over
   /** Called when manual driving ends, with what it was following before (or null). */
   onDriveEnd: (prev: Target | null) => void = () => {};
-  private sent = { az: 0, alt: 0 };
+  private sentMove = { az: 0, alt: 0 }; // last MOVE rate sent per axis (signed 0..9)
+  private sentRate = { az: 0, alt: 0 }; // last variable rate sent per axis (deg/s)
   private joyBeat = 0;
   private joyTimer: ReturnType<typeof setInterval> | null = null;
 
   /**
-   * Set the joystick rates (−9..9 per axis). Call at least every 300 ms while held: if updates
+   * Drive with a stick: (x, y) is the deflection (x right = azimuth up, y up = altitude up), length
+   * 0..1 (0.15 dead zone); top = the top speed 1..9. Call at least every 300 ms while held: if updates
    * stop for 500 ms (lost touch, frozen tab), the watchdog stops the motors.
    */
-  setJoystick(az: number, alt: number) {
+  setDrive(x: number, y: number, top: number) {
     if (!this.driver) return;
+    const mag = Math.min(1, Math.hypot(x, y));
+    let az = 0, alt = 0;
+    if (mag >= 0.15) {
+      const t = Math.max(1, Math.min(9, top));
+      const level = 1 + ((mag - 0.15) / 0.85) * (t - 1); // 1..top, along the stick
+      const speed = rateSpeed(level); // degrees per second on the sky
+      const cosAlt = Math.max(0.25, Math.cos(((this.enc?.alt ?? 0) * Math.PI) / 180));
+      az = ((speed * x) / mag) / cosAlt;
+      alt = (speed * y) / mag;
+      const cap = RATE_DPS[t];
+      az = Math.max(-cap, Math.min(cap, az));
+    }
     const was = this.joyActive;
-    this.joy = { az: Math.round(az), alt: Math.round(alt) };
+    this.joy = { az, alt };
     this.joyBeat = performance.now();
-    const active = this.joy.az !== 0 || this.joy.alt !== 0;
+    const active = az !== 0 || alt !== 0;
     if (active && !was) {
       // manual driving pauses go-to and tracking; remember what it was following
       this.preDrive = this.tracking;
@@ -375,6 +420,12 @@ export class MountController {
       this.joyTimer = setInterval(() => this.joyTick(), 100);
     }
     this.joyTick();
+  }
+
+  /** Old-style helper (signed rates per axis), kept for the console and tests. */
+  setJoystick(az: number, alt: number) {
+    const v = [az / 9, alt / 9], m = Math.hypot(v[0], v[1]);
+    this.setDrive(v[0], v[1], m ? Math.max(Math.abs(az), Math.abs(alt)) : 1);
   }
 
   releaseJoystick() {
@@ -390,10 +441,19 @@ export class MountController {
     this.joyBusy = true;
     try {
       for (const k of ['az', 'alt'] as Axis[]) {
-        if (this.joy[k] !== this.sent[k]) {
-          const r = this.joy[k];
-          await d.move(k, (r < 0 ? -1 : 1) as Dir, Math.abs(r));
-          this.sent[k] = r;
+        const want = this.joy[k];
+        if (this.trackMode === 'rate') {
+          // exact speeds; resend only on a real change
+          if (Math.abs(want - this.sentRate[k]) > Math.max(0.0005, Math.abs(this.sentRate[k]) * 0.03) || (want === 0 && this.sentRate[k] !== 0)) {
+            await d.setRate(k, want * 3600);
+            this.sentRate[k] = want;
+          }
+        } else {
+          const r = Math.sign(want) * nearestRate(Math.abs(want));
+          if (r !== this.sentMove[k]) {
+            await d.move(k, (r < 0 ? -1 : 1) as Dir, Math.abs(r));
+            this.sentMove[k] = r;
+          }
         }
       }
     } catch {
@@ -401,7 +461,8 @@ export class MountController {
     } finally {
       this.joyBusy = false;
     }
-    if (this.joyActive && this.joy.az === 0 && this.joy.alt === 0 && this.sent.az === 0 && this.sent.alt === 0) {
+    const idle = this.joy.az === 0 && this.joy.alt === 0 && this.sentMove.az === 0 && this.sentMove.alt === 0 && this.sentRate.az === 0 && this.sentRate.alt === 0;
+    if (this.joyActive && idle) {
       this.joyActive = false;
       if (this.joyTimer) clearInterval(this.joyTimer);
       this.joyTimer = null;
@@ -436,8 +497,22 @@ export class MountController {
     this.enc = enc;
     // two stars too close together (or the same one twice) can't fix the tilt: replace instead
     const kept = keep.filter((k) => sep(k.sky, sky) > 15);
-    const stars = [...kept, { name, sky, enc, t: Date.now() }].slice(-2);
-    this.model = fromSamples(stars);
+    let stars = [...kept, { name, sky, enc, t: Date.now() }].slice(-2);
+    // Two targets only fix the tripod tilt if the telescope really turned between them. If the motors
+    // barely moved (e.g. "centred" pressed twice without driving) the maths has nothing to work with:
+    // keep this target alone instead of a broken model.
+    if (stars.length === 2) {
+      const moved = sep(stars[0].enc, stars[1].enc);
+      if (moved < 10) {
+        this.onEvent(`The telescope only turned ${moved.toFixed(1)}° between the two targets, so the second one can't fix the tilt. Using ${name} alone; try a target farther away.`, 'warn');
+        stars = stars.slice(-1);
+      }
+    }
+    const m = fromSamples(stars);
+    if (!modelOk(m)) {
+      this.onEvent("That alignment didn't work out. Using the last target alone; redo the alignment if go-tos miss.", 'warn');
+      this.model = fromSamples(stars.slice(-1));
+    } else this.model = m;
     this.startTracking(t);
     return this.model;
   }

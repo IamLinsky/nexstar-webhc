@@ -189,9 +189,10 @@
         <p class="dim small">{a.stars.length === 0 ? 'The first go-to is rough and may stop to one side. Use the red-dot finder, then the eyepiece, and the joystick at a slow speed to centre it.' : 'It should land close now. Centre it at a slow speed.'}</p>
       {/if}
       <div class="actions">
-        <button class="big go" disabled={!!mount.slewing || wentThere(t.id)} onclick={goThere}>{wentThere(t.id) ? 'It went there' : 'Go there'}</button>
+        <button class="big go" disabled={!!mount.slewing || wentThere(t.id)} onclick={goThere}>Go there</button>
         <button class="big go" disabled={working || !!mount.slewing} onclick={centred}>It's centred</button>
         <div class="row gap">
+          <button class="secondary" onclick={() => (app.panel = 'drive')}>Show joystick</button>
           <button class="secondary" disabled={!!mount.slewing} onclick={hidden}>Can't see it (hidden)</button>
           {#if a.stars.length === 1}<button class="secondary" onclick={close}>Skip</button>{/if}
         </div>

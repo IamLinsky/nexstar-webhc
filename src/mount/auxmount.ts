@@ -122,6 +122,10 @@ export class AuxMount implements MountDriver {
     return acks.every(Boolean);
   }
 
+  cancelPending() {
+    this.lane.cancelAll();
+  }
+
   async close() {
     (navigator as any).serial?.removeEventListener('disconnect', this.onDisconnect);
     this.lane.cancelAll();

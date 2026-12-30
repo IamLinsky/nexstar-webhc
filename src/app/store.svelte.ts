@@ -16,7 +16,7 @@ function withEyepiece(s: Settings): Settings {
   return s;
 }
 
-export const DEFAULT_SITE: Site = { lat: 40.0, lon: -75.2, label: 'Philadelphia (default)' };
+export const DEFAULT_SITE: Site = { lat: 33.749, lon: -84.388, label: 'Atlanta, GA (default)' };
 
 class Store {
   settings = $state<Settings>(withEyepiece(loadSettings()));

@@ -351,3 +351,8 @@ body:has(#aligncard) #left { visibility: hidden; }
 .padseg button { flex: 1; }
 .padmap .k { font-weight: 600; color: var(--accent); white-space: nowrap; }
 .padmap .lit { color: #1a1200; background: var(--accent); border-radius: 4px; padding: 0 4px; }
+
+/* cloud forecast drop-down */
+.wxmenu { min-width: 300px; }
+.wxmenu .wx-hours { padding: 0 10px; }
+.menu .err { color: #ff9b9b; }

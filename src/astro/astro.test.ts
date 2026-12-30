@@ -87,3 +87,12 @@ describe('SkyFrame.toRaDec', () => {
     expect(Math.abs(back.dec + 5.39)).toBeLessThan(1e-6);
   });
 });
+
+describe('pointing model guards', () => {
+  it('two samples at the same motor position give a non-finite model (the controller rejects it)', () => {
+    const enc = { az: 0, alt: 0 };
+    const m = twoStar({ sky: { az: 140, alt: 35 }, enc, name: 'A', t: 0 }, { sky: { az: 250, alt: 55 }, enc, name: 'B', t: 0 });
+    const finite = m.R.every((r) => r.every(Number.isFinite)) && Number.isFinite(m.zAlt);
+    expect(finite).toBe(false);
+  });
+});

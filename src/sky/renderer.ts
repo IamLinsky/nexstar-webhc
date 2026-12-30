@@ -234,13 +234,14 @@ export class SkyRenderer {
       ctx.fillStyle = C.sun; ctx.fillText('☀ Sun: never look!', sp[0] + 14, sp[1] - 12);
     }
 
-    // ground + horizon: everything below the horizon, down to straight below, in bands (points far
-    // behind the view still project, just far off screen, so no gap shows at the bottom)
+    // ground + horizon: everything below the horizon, down to straight below, in small cells. Cells
+    // far behind the view are skipped (projecting them would smear across the sky); everything that
+    // can be on screen is well inside the limit, so no gap shows at the bottom either.
     ctx.fillStyle = C.ground;
-    const gp = (az: number, alt: number) => this.projectV(vec(az, alt), -0.97);
-    for (const [hi, lo] of [[0, -30], [-30, -60], [-60, -89.9]]) {
+    for (let alt = 0; alt > -90; alt -= 10) {
+      const lo = Math.max(-89.9, alt - 10.5);
       for (let az = 0; az < 360; az += 4) {
-        const q = [gp(az, hi), gp(az + 4.5, hi), gp(az + 4.5, lo), gp(az, lo)];
+        const q = [this.project({ az, alt }), this.project({ az: az + 4.5, alt }), this.project({ az: az + 4.5, alt: lo }), this.project({ az, alt: lo })];
         if (q.some((v) => !v)) continue;
         ctx.beginPath(); ctx.moveTo(...q[0]!); for (const v of q.slice(1)) ctx.lineTo(...v!); ctx.closePath(); ctx.fill();
       }
@@ -300,7 +301,8 @@ export class SkyRenderer {
         ctx.strokeStyle = C.scope; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
         ctx.beginPath(); ctx.arc(p[0], p[1], rFov, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
         ctx.font = '11px system-ui, sans-serif'; ctx.fillStyle = C.scope;
-        ctx.fillText('real view (practice)', p[0] + rFov + 6, p[1] + rFov + 10);
+        const t = 'real view (practice)';
+        ctx.fillText(t, p[0] - ctx.measureText(t).width / 2, p[1] + rFov + 14);
       }
     }
   }

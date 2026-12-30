@@ -1,50 +1,30 @@
 <script lang="ts">
-  // Clouds now and over the next 8 hours (Pirate Weather). Without a key it says where to add one.
-  import { onMount } from 'svelte';
+  // The cloud forecast drop-down: a sentence and the next 8 hours (Pirate Weather).
   import { app } from '../app/store.svelte';
-  import { envKey, forecast, type Forecast } from '../catalog/weather';
+  import { fmtHour, weather } from '../app/weather.svelte';
 
-  let f = $state.raw<Forecast | null>(null);
-  let err = $state('');
-  const key = $derived(app.settings.pirateKey || envKey());
-  const fmt = (t: number) => new Date(t).toLocaleTimeString([], { hour: 'numeric' });
-
-  async function load(force = false) {
-    if (!key) return;
-    try {
-      f = await forecast(key, app.site.lat, app.site.lon, fmt, force);
-      err = '';
-    } catch (e) {
-      err = (e as Error).message;
-    }
-  }
-  onMount(() => {
-    const t = setInterval(() => load(), 10 * 60 * 1000); // the cache keeps it to one call per 30 min
-    return () => clearInterval(t);
-  });
-  $effect(() => {
-    void [key, app.site.lat, app.site.lon];
-    load();
-  });
-  const next = $derived(f ? f.hours.filter((h) => h.t > Date.now() - 30 * 60e3).slice(0, 8) : []);
+  let { onSetup }: { onSetup: () => void } = $props();
+  const short = (t: number) => fmtHour(t).replace(/\s?(AM|PM)/i, (m) => m.trim()[0].toLowerCase());
 </script>
 
-{#if !key}
-  <button class="weather dim small" onclick={() => (app.panel = 'setup')}>Cloud forecast: add a free Pirate Weather API key in Setup.</button>
-{:else if err}
-  <div class="weather small"><span class="err">Cloud forecast unavailable: {err}.</span> <button class="secondary sm" onclick={() => load(true)}>Retry</button></div>
-{:else if f}
-  <div class="weather" title="Cloud cover per hour (Pirate Weather)">
-    <div class="small">{f.summary}</div>
-    <div class="wx-hours">
-      {#each next as h (h.t)}
-        <div class="wx-h" title="{fmt(h.t)}: {Math.round(h.cloud * 100)}% clouds{h.precip >= 0.3 ? `, ${Math.round(h.precip * 100)}% rain/snow` : ''}">
-          <div class="wx-bar"><div style="height:{Math.max(4, h.cloud * 100)}%" class:wet={h.precip >= 0.3}></div></div>
-          <div class="wx-t">{fmt(h.t).replace(/\s?(AM|PM)/i, (m) => m.trim()[0].toLowerCase())}</div>
-        </div>
-      {/each}
-    </div>
+<h4>Clouds</h4>
+{#if !weather.key}
+  <div class="note">Add a free Pirate Weather API key in Setup to see the cloud forecast.</div>
+  <button onclick={onSetup}>Open Setup</button>
+{:else if weather.err}
+  <div class="note"><span class="err">Forecast unavailable: {weather.err}.</span></div>
+  <button onclick={() => weather.load(true)}>Try again</button>
+{:else if weather.f}
+  <div class="note wx-sum">{weather.f.summary}</div>
+  <div class="wx-hours">
+    {#each weather.next() as h (h.t)}
+      <div class="wx-h" title="{fmtHour(h.t)}: {Math.round(h.cloud * 100)}% clouds{h.precip >= 0.3 ? `, ${Math.round(h.precip * 100)}% rain/snow` : ''}">
+        <div class="wx-bar"><div style="height:{Math.max(4, h.cloud * 100)}%" class:wet={h.precip >= 0.3}></div></div>
+        <div class="wx-t">{short(h.t)}</div>
+      </div>
+    {/each}
   </div>
+  <div class="note">Bar height = cloud cover; blue = rain or snow likely. For {app.site.label ?? 'your location'}, from Pirate Weather.</div>
 {:else}
-  <div class="weather dim small">Loading the cloud forecast…</div>
+  <div class="note">Loading the forecast…</div>
 {/if}
