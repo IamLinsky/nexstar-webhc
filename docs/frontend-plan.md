@@ -3,9 +3,8 @@
 A browser app that replaces the NexStar 102GT hand controller for a **child's first telescope**
 (starting / early elementary school, to be confirmed), used with an adult. Simple, friendly and informative, with the **sky map as the main screen**.
 
-Clickable mockup: [`mockup/`](../mockup/). Serve the repo root and open `/mockup/`. It uses a
-fixed date, approximate positions and a fake mount, and exists only to settle layout, flows and
-wording.
+A clickable mockup settled layout, flows and wording in Phase 2. It was deleted once the real
+app (`src/`) was ahead of it; this plan and the app are now the reference.
 
 ---
 
@@ -52,7 +51,8 @@ plugged in via the `connect` event. Then it pings the motor controllers (GET_VER
 | ZIP → location | **zippopotam.us** | free | CORS OK, no key |
 | Place search | **Open-Meteo geocoding** | CC BY 4.0 | CORS OK, no key, OK for type-ahead |
 | Map picker | **Leaflet** + OpenStreetMap tiles | BSD-2 / ODbL | Credit required. One-off reverse lookups only (Nominatim allows 1 req/s and no autocomplete) |
-| Cloud forecast (nice-to-have) | **Open-Meteo forecast** `cloud_cover` | CC BY 4.0 | Free for non-commercial use, credit required |
+| Cloud forecast | **Pirate Weather** (hourly `cloudCover`, `precipProbability`) | free plan, own key | Needs an API key: entered in Setup and kept in the browser (or `VITE_PIRATE_WEATHER_KEY` at build time, which makes it public). CORS OK |
+| Light pollution at the location | **D. Lorenz, World Atlas of Artificial Night Sky Brightness** (2025 VIIRS), its binary tiles (1/120°) | no licence stated; credited | The same tiles its own map reads for point queries; CORS OK, cached |
 | Name lookup for anything else | CDS Sesame / SIMBAD | — | Optional with fallback. It was down when tested |
 | Eyepiece preview with real imagery (later) | **Aladin Lite v3** + DSS2 colour HiPS | LGPL-3 | Small round viewer set to the eyepiece's true field |
 | Magnetic declination for compass | `geomagnetism` (WMM) npm | MIT | Converts compass north to true north |
@@ -245,7 +245,14 @@ The 102GT is alt-az, so both axes must move at changing rates.
 - **Plan B (fallback):** GOTO_SLOW to the predicted position every 2–5 s.
 - Stop tracking on STOP, on joystick use (resume with one tap), or when the target drops below
   the limit.
-- Watch the total azimuth rotation from home and warn before cable wrap.
+- **Cable wrap:** the app counts the azimuth turn since home (clockwise positive) from the position
+  reads, and keeps it with a saved alignment. The limit is a Setup setting (default 270° either way,
+  90–540°). Before every go-to it predicts the short-way turn; if that would pass the limit it asks
+  **Unwrap** (go the long way round in steps of ≤ 150°, each an absolute go-to, so the cable unwinds
+  on the way; altitude goes straight to the target) or **Continue** (short way anyway) or Cancel.
+  Tracking stops at the limit and offers Unwrap or Keep tracking (another 45° before asking again);
+  driving past it shows a warning. The Drive tab shows the current wrap. The prediction assumes the
+  motor controller takes the short way to an absolute position (to verify: crossing-north check).
 
 ### 5.5 Manual control
 - Joystick: the deflection direction picks MOVE_POS/MOVE_NEG on each axis, and the magnitude
@@ -257,6 +264,9 @@ The 102GT is alt-az, so both axes must move at changing rates.
   hold-to-move buttons at the top speed. Both fill the same square, so nothing below moves.
 - **Keyboard arrows** drive too (hold one, or two for a diagonal, at the top speed; not while typing
   in a text box), and a game controller (§5.5.1).
+- Driving pauses tracking. **"Automatically resume tracking after a move"** (a checkbox in the Drive
+  tab) goes back to tracking the nudged spot when the stick is let go; without it, the card after
+  STOP offers "Follow … again". Pause tracking shows the same card.
 - Releasing always sends rate 0. A watchdog stops the motors if no update arrives within
   ~500 ms (lost touch events).
 
@@ -370,10 +380,11 @@ sunset.
   size): Moon, planets, bright stars and doubles ≈ 0; bright compact clusters low; large faint
   galaxies and nebulae high.
 - **Sky penalty** = light pollution + Moon:
-  - Light pollution from the location, via a light-pollution atlas (candidates: David
-    Lorenz's VIIRS-based atlas tiles, sampled at the location; the 2015 World Atlas of artificial
-    night sky brightness). Licence and hosting to be checked before choosing. Setup can override
-    it (City / Suburbs / Country / Very dark), e.g. at a dark site with no internet.
+  - Light pollution from the location: **Automatic** (the default) reads David Lorenz's World Atlas
+    of Artificial Night Sky Brightness (2025 data) at the location: brightness ratio → zenith
+    mag/arcsec² → penalty (22 → ~0.03, 21 → 0.2, 20 → 0.42, 19 → 0.64, 18 → 0.87) and a name (Very
+    dark / Country / Suburban / City). Setup can override it (City / Suburbs / Country / Very dark),
+    e.g. at a dark site with no internet. The atlas states no licence; it is credited in Setup.
   - Moon: illumination × above-horizon, plus extra for objects within ~35° of it
     (astronomy-engine gives phase, position and rise/set).
 - The Moon, Jupiter, Saturn and Venus have a tile whenever they are above the lowest height. Anything else
@@ -510,5 +521,6 @@ Still open:
 1. **Device:** Mac or Windows laptop (TBD). Either works in Chrome or Edge; not Safari.
 2. **Child's age / reading level:** starting or early elementary (to confirm). Wording stays plain
    and short, not baby talk; few emoji in running text. No sound for now.
-3. **Light-pollution source:** pick and check the licence of an atlas (§5.9).
+3. **Light-pollution licence:** the Lorenz atlas (chosen, §5.9) states no licence; ask the author
+   before a wider release.
 4. **The H12.5 mm's field of view:** any marking would refine its FoV circle (assumed ~40°).
