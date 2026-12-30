@@ -24,6 +24,7 @@ export type Settings = {
   topSpeed: number; // joystick max rate 1..9
   autoResume: boolean; // after driving, follow the new spot again if it was tracking before
   pirateKey: string; // Pirate Weather API key, kept in this browser only
+  wrapLimit: number; // degrees either way from home the cable may wind
 };
 
 export const DEFAULTS: Settings = {
@@ -41,6 +42,7 @@ export const DEFAULTS: Settings = {
   topSpeed: 7,
   autoResume: false,
   pirateKey: '',
+  wrapLimit: 270,
 };
 
 export function loadSettings(): Settings {
@@ -63,7 +65,7 @@ export function saveSettings(s: Settings) {
 }
 
 /** The alignment is only reusable while the mount stays powered and untouched. */
-export type SavedAlignment = { stars: Sample[]; enc: { az: number; alt: number }; savedAt: number };
+export type SavedAlignment = { stars: Sample[]; enc: { az: number; alt: number }; savedAt: number; azTurn?: number };
 
 export function loadAlignment(): SavedAlignment | null {
   try {

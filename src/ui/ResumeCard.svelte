@@ -21,9 +21,7 @@
     }
     const chk = checkGoto({ frame: f, model: mount.model, enc: mount.enc, target: sky, altLimit: app.settings.altLimit, practice: mount.status === 'sim' });
     if (!chk.ok) return app.say(chk.why, 'warn');
-    app.withCountdown(`Going to ${t.name}`, async () => {
-      if (await mount.goto(t)) app.say(`Arrived at ${t.name}.`);
-    }, t);
+    app.goTo(t);
   }
 </script>
 

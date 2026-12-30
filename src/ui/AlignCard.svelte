@@ -69,6 +69,7 @@
   function keepLast() {
     if (!saved) return;
     mount.model = fromSamples(saved.stars);
+    mount.azTurn = saved.azTurn ?? 0;
     app.say('Using the alignment from last time.');
     close();
   }
@@ -95,13 +96,11 @@
     const f = new SkyFrame(new Date(), app.site);
     const chk = checkGoto({ frame: f, model: mount.model, enc: mount.enc, target: position(o, f, true), altLimit: app.settings.altLimit, practice: mount.status === 'sim' });
     if (!chk.ok) return app.say(chk.why, 'warn');
-    app.withCountdown(`Going to ${o.name}`, async () => {
-      if (await mount.goto(app.targetFor(o))) {
-        arrived = { id: o.id, drive: mount.driveCount };
-        app.panel = 'drive';
-        app.say(`Arrived near ${o.name}. Centre it with the finder and the joystick.`);
-      }
-    }, app.targetFor(o));
+    app.goTo(app.targetFor(o), () => {
+      arrived = { id: o.id, drive: mount.driveCount };
+      app.panel = 'drive';
+      app.say(`Arrived near ${o.name}. Centre it with the finder and the joystick.`);
+    });
   }
 
   async function centred() {

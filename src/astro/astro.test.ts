@@ -96,3 +96,17 @@ describe('pointing model guards', () => {
     expect(finite).toBe(false);
   });
 });
+
+import { longWay, unwrapWaypoints } from '../app/safety';
+describe('cable unwrap path', () => {
+  it('splits a long turn into short-way steps that go the chosen way', () => {
+    const wps = unwrapWaypoints(10, -300, 150); // 300° anticlockwise from az 10
+    expect(wps.length).toBe(2);
+    expect(wps[0]).toBeCloseTo(220, 6); // 10 − 150 → 220
+    expect(wps[1]).toBeCloseTo(70, 6); // 10 − 300 → 70
+  });
+  it('long way is the other way round', () => {
+    expect(longWay(60)).toBe(-300);
+    expect(longWay(-100)).toBe(260);
+  });
+});

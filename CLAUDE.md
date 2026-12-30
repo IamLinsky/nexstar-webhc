@@ -26,7 +26,6 @@ browser talks straight to the mount's two motor controllers over the **AUX bus**
 | `tools/aux-test/` | **Comms test bench** (Phase 1), plain HTML/JS/ES modules |
 | `tests/protocol.test.html` | Browser-run unit tests for `protocol.js` (including real bus captures) |
 | `tests/transport.test.html` | Browser-run STOP and timing tests for `transport.js`, against a fake serial port |
-| `mockup/` | **Clickable UI mockup** (Phase 2): static, fake data, simulated mount |
 | `docs/wiring.md` | RJ12 pinout, meter procedure, FT232RL interface circuits (diodes or 74HC125) |
 | `docs/aux-protocol.md` | AUX bus protocol notes, command table, sources, open questions to verify on hardware |
 | `docs/frontend-plan.md` | **Design source of truth for the real app**: platforms, libraries and data, layout, flows, safety, game controller, storage/offline, architecture, milestones, open questions |
@@ -45,9 +44,9 @@ browser talks straight to the mount's two motor controllers over the **AUX bus**
 **The app** needs Node (installed: `C:\Program Files\nodejs`). `npm install` once, then
 `npm run dev` and open <http://localhost:5173>. Ctrl+C stops it. `npm test` runs the unit tests
 (Vitest), `npm run check` type-checks, `npm run build` writes `dist/` (base `/nexstar-webhc/` for
-GitHub Pages). The Vite server also serves `tools/`, `tests/` and `mockup/`.
+GitHub Pages). The Vite server also serves `tools/` and `tests/`.
 
-**The test bench, browser tests and mockup** need no build. Web Serial needs a secure context (`https://` or `http://localhost`), and ES modules
+**The test bench and browser tests** need no build. Web Serial needs a secure context (`https://` or `http://localhost`), and ES modules
 won't load from `file://`, so **serve the repo root over localhost**:
 
 ```powershell
@@ -63,7 +62,6 @@ left running in the background.
 | <http://localhost:8000/tools/aux-test/> | Comms test bench (needs the adapter for anything past loading) |
 | <http://localhost:8000/tests/protocol.test.html> | Protocol unit tests (all should pass) |
 | <http://localhost:8000/tests/transport.test.html> | STOP and timing tests (all should pass) |
-| <http://localhost:8000/mockup/> | UI mockup (works without any hardware) |
 
 ## Comms test bench (`tools/aux-test/`)
 
@@ -90,47 +88,38 @@ settings are saved in `localStorage`.
 The bring-up checklist is in `README.md`. Wiring and safety are in `docs/wiring.md`: identify
 pins with a meter first, put the module jumper on 5V, and **never connect +12 V**.
 
-## UI mockup (`mockup/`)
+## The app (`src/`, PR #27 / branch `phase3-app`)
 
-A static, clickable prototype for judging layout, flows and wording. It is **not** the real app.
-The time is fixed (26 Dec 2026, 10 PM EST), the site is fixed (≈ Philadelphia, 40.0°N 75.2°W),
-the bright stars and objects are hand-entered, and the mount is simulated. Its features:
+The real app. It replaced the Phase 2 mockup, which was deleted once the app was ahead of it
+(the plan is the spec). Its features:
 
-- **Sky map** (canvas, stereographic projection, horizon kept level): pan, pinch and wheel zoom;
-  tap to select.
-  - **Follow modes:** Free, Telescope or Device.
-  - **Smooth fly-to** when switching to Telescope or when picking from the list.
-  - **Red** eyepiece field-of-view circle where the telescope points. In Free mode, a **grey** one
-    marks the map centre.
-  - An edge arrow shows when the telescope is under a panel or off screen.
-- **Toolbar** (in order):
-  - connection chip, alignment chip, map follow mode;
-  - **👁 eyepiece menu**: which eyepiece is in, sorted by focal length, with the best one for the
-    selected object starred;
-  - **tracking menu**: "Point telescope here" (resumes tracking when already there) and
-    "Pause tracking";
-  - location/time, night mode, **STOP**.
-- **Left panel:** search, filter chips, a sky conditions line (light pollution + Moon),
-  "Tonight's best" tiles (everything above the lowest height that shows well, ranked by wow ×
-  visibility tonight; no fixed number), and the full
-  object list.
+- **Sky map** (canvas, stereographic projection, horizon kept level): real stars, constellations,
+  Messier/OpenNGC objects, planets, the Moon and the Sun; pan, pinch and wheel zoom; tap to select
+  (empty sky says where you tapped).
+  - **Follow modes:** Free or Telescope, with a smooth fly-to; a go-to puts the map on the telescope.
+  - **Red** eyepiece circle where the telescope points; a **grey** one at the map centre in Free mode;
+    an edge arrow when the telescope is under a panel or off screen; a wide "Back to the telescope"
+    button in Free mode (keeps the zoom).
+- **Toolbar:** connection, alignment, map follow mode, **👁 eyepiece menu** (best one starred),
+  **tracking menu** (Point telescope here, Pause tracking), a 🎮 chip when a controller is
+  connected, **clouds** (Pirate Weather) and **light pollution** chips with drop-downs,
+  location/time, night mode, **STOP**.
+- **Left panel:** search (name matches first), filter chips, the Moon, "Tonight's best" tiles
+  (ranked by wow × how well it shows with tonight's sky and Moon), the full list with "too faint" notes.
 - **Right panel tabs:**
-  - **Info:** a short fact, a simulated view for the eyepiece that is in (with a best-eyepiece
-    suggestion), stats, the exact numbers in lighter text, Go to it! (also for faint objects).
-  - **Drive:** a Joystick | Arrow buttons switch, a large top-speed slider with Slow / Medium /
-    Fast above it, the game controller section (mock), **Track this spot**. It doesn't touch the
-    alignment.
-  - **Setup:** minimal. Changes are staged and **Save → Confirm / Cancel** applies them; eyepieces
-    can be removed; sky darkness setting.
-- **Overlays:** go-to countdown with Cancel and STOP; a small progress card while the telescope
-  moves; a 5-step alignment wizard (location, level + north, then the targets on a card over the
-  left list as tiles, with a cyan diamond around each on the map; the Moon is allowed but never
-  the default; the second target must be ≥ 40° from the first); connect dialog. Go-tos move in a
-  straight line.
-  Toasts appear at the bottom.
-- **Night mode:** a red multiply overlay over everything.
-- **Keyboard:** arrow keys drive (hold; two for a diagonal); Space or Esc = STOP, whatever has the
-  focus (except Space in a text box).
+  - **Info:** a fact, the "What you will see" eyepiece preview with the best-eyepiece advice, a
+    Wikipedia summary, stats, exact numbers, and a pinned **Go to it** (greyed while on target).
+  - **Drive:** Joystick | Arrow buttons switch, 1–9 top-speed slider (Slow / Medium / Fast), auto-resume
+    option, the game controller section, Track this spot, and the cable-wrap readout.
+  - **Setup:** staged edits with **Save → Confirm / Cancel / Undo**: telescope preset, eyepiece list,
+    map toggles, sky darkness (Automatic from the light-pollution atlas), cloud-forecast API key,
+    lowest height, countdown, cable-wrap limit, fixed-speed or variable-rate moving; data credits.
+- **Overlays:** connect and location dialogs (device location, place search, ZIP, map picker,
+  coordinates), go-to countdown, progress card, the card after STOP, the cable-wrap prompt, and the
+  alignment card (Where?, set-up steps, target tiles with cyan diamonds on the map, Back, step counter).
+- **Practice mode:** a simulated mount with a hidden tripod error; while aligning, a dashed "real view"
+  circle shows where it really points.
+- **Keyboard:** arrow keys drive (hold; two for a diagonal); Space or Esc = STOP.
 
 ## Equipment facts
 
@@ -169,7 +158,7 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
   is only partly answered), and one slow and one fast GoTo, both on AZM.
   Still open: which source addresses the MCs accept, whether 8N1 works, the guide-rate command and
   units for tracking, and power-up chatter or keep-alive. Record answers in `docs/aux-protocol.md`.
-- **Phase 2** (plan + mockup) is done and agreed in several review rounds.
+- **Phase 2** (plan + mockup) is done. The mockup was deleted on 2026-12-30 once the app was ahead of it.
 - **Phase 3** (started 2026-12-28) is the real app, per `docs/frontend-plan.md` §8–9. First
   version for a night test: connect (Web Serial, FTDI picker, practice mode), sky map with real
   data, 2-star alignment wizard, go-to with countdown and safety checks, tracking, joystick and
@@ -187,6 +176,9 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
   from the Lorenz light-pollution atlas; Pirate Weather cloud forecast (key in Setup); auto-reconnect;
   Wikipedia summaries; OpenNGC in search; place search and map picker (Leaflet + OSM); game
   controller (Gamepad API, Drive tab section, toolbar chip; untested with a real controller).
+  Round 3 (2026-12-30): driving by direction (exact in variable-rate mode), toolbar clouds and
+  light-pollution chips, Go to it greyed while on target, alignment guards (degenerate second target,
+  non-finite positions, queued commands dropped on halt), cable-wrap limit with Unwrap / Continue.
   Not yet: GitHub Pages workflow (paused for a local test), PWA/offline; phone layout last.
   - Stack: Vite + TypeScript + Svelte 5 (+ `vite-plugin-pwa` later), deployed to GitHub Pages
     by GitHub Actions (workflow not written yet).
@@ -207,7 +199,7 @@ the bright stars and objects are hand-entered, and the mount is simulated. Its f
 - **Git remote:** uses an SSH host alias, `git@iamlinsky.github.com:IamLinsky/nexstar-webhc.git`.
   A plain `github.com` remote fails with "Permission denied (publickey)" on the owner's machine.
 - Commit or push only when asked.
-- Keep the mockup and `docs/frontend-plan.md` in sync when design decisions change. The plan is
-  the spec for the real app.
+- Keep `docs/frontend-plan.md` in sync with the app when design decisions change. The plan is the
+  spec for the real app.
 - Safety rules are not settings: STOP always visible, a countdown before automatic moves,
   Sun exclusion, the altitude limit, and a motor watchdog (~500 ms) for joystick and controller.

@@ -13,6 +13,7 @@
   import AlignCard from './AlignCard.svelte';
   import MoveCard from './MoveCard.svelte';
   import ResumeCard from './ResumeCard.svelte';
+  import WrapPrompt from './WrapPrompt.svelte';
   import { pad } from '../app/gamepad.svelte';
   import { epChoices, epLabel } from '../catalog/objects';
 
@@ -39,7 +40,7 @@
       if (!chk.ok) return app.say(chk.why, 'warn');
       const rd = f.toRaDec(SkyFrame.unrefract(c));
       const t = { name: 'the map centre', at: (fr: SkyFrame) => fr.altaz(rd.ra, rd.dec, true) };
-      app.withCountdown('Going to the map centre', () => mount.goto(t), t);
+      app.goTo(t);
     } else if (mount.trackPaused) {
       mount.startTracking(mount.trackPaused);
     } else {
@@ -146,6 +147,8 @@
 {#if app.align}<AlignCard />{/if}
 {#if app.dialog === 'connect'}<ConnectDialog />{/if}
 {#if app.dialog === 'location'}<LocationDialog />{/if}
+
+{#if app.wrapAsk}<WrapPrompt />{/if}
 
 {#if app.countdown}
   <div class="overlay">

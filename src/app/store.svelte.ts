@@ -79,6 +79,7 @@ class Store {
     mount.site = this.site;
     mount.altLimit = this.settings.altLimit;
     mount.trackMode = this.settings.trackMode;
+    mount.wrapLimit = this.settings.wrapLimit;
     this.readLp();
   }
 
@@ -113,6 +114,24 @@ class Store {
     this.countdown = null;
   }
 
+  /** A go-to that would take the cable past the wrap limit: waiting for Unwrap / Continue. */
+  wrapAsk = $state.raw<{ t: Target; after: number; afterLong: number; onArrive?: () => void; tracking?: boolean } | null>(null);
+
+  /**
+   * Every automatic move goes through here: the cable-wrap check, then the countdown, then the go-to.
+   * If the short way would wind the cable past the limit, ask first (Unwrap goes the long way round).
+   */
+  goTo(t: Target, onArrive?: () => void, opts: { unwrap?: boolean; skipWrapCheck?: boolean } = {}) {
+    const plan = mount.wrapPlan(t);
+    if (!opts.unwrap && !opts.skipWrapCheck && plan && Math.abs(plan.after) > this.settings.wrapLimit) {
+      this.wrapAsk = { t, after: plan.after, afterLong: plan.afterLong, onArrive };
+      return;
+    }
+    this.withCountdown(`Going to ${t.name}`, async () => {
+      if (await mount.goto(t, { unwrap: opts.unwrap })) onArrive ? onArrive() : this.say(`Arrived at ${t.name}.`);
+    }, t);
+  }
+
   targetFor(o: SkyObject): Target {
     return { name: o.name, id: o.id, at: (f) => position(o, f, true) };
   }
@@ -120,7 +139,7 @@ class Store {
   saveAlignmentNow() {
     const enc = mount.enc;
     if (!enc || !mount.model.stars.length) return;
-    saveAlignment({ stars: $state.snapshot(mount.model.stars) as Sample[], enc: { ...enc }, savedAt: Date.now() });
+    saveAlignment({ stars: $state.snapshot(mount.model.stars) as Sample[], enc: { ...enc }, savedAt: Date.now(), azTurn: mount.azTurn });
   }
 }
 
@@ -129,6 +148,11 @@ export const app = new Store();
 export function boot() {
   app.save(); // push settings into the mount controller
   mount.onEvent = (msg, kind) => app.say(msg, kind);
+  // tracking wound the cable to the limit: offer to unwrap and carry on following it
+  mount.onWrapLimit = (t) => {
+    const plan = mount.wrapPlan(t);
+    app.wrapAsk = { t, after: mount.azTurn, afterLong: plan?.afterLong ?? 0, tracking: true };
+  };
   // after driving: back to tracking (the nudged spot) if that's switched on, else offer it on the card
   mount.onDriveEnd = (prev) => {
     if (!prev || !mount.connected) return;

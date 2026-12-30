@@ -11,11 +11,11 @@
   import { NGC_CREDIT } from '../catalog/openngc';
   import type { Settings } from '../app/settings';
 
-  type Draft = Pick<Settings, 'telescope' | 'eyepieces' | 'sky' | 'showLines' | 'showNames' | 'altLimit' | 'countdown' | 'trackMode' | 'pirateKey'>;
+  type Draft = Pick<Settings, 'telescope' | 'eyepieces' | 'sky' | 'showLines' | 'showNames' | 'altLimit' | 'countdown' | 'trackMode' | 'pirateKey' | 'wrapLimit'>;
   const pick = (s: Settings): Draft =>
     structuredClone({
       telescope: s.telescope, eyepieces: $state.snapshot(s.eyepieces) as Eyepiece[], sky: s.sky, showLines: s.showLines,
-      showNames: s.showNames, altLimit: s.altLimit, countdown: s.countdown, trackMode: s.trackMode, pirateKey: s.pirateKey,
+      showNames: s.showNames, altLimit: s.altLimit, countdown: s.countdown, trackMode: s.trackMode, pirateKey: s.pirateKey, wrapLimit: s.wrapLimit,
     });
   let draft = $state<Draft>(pick(app.settings));
   let confirming = $state(false);
@@ -34,6 +34,7 @@
     if (draft.showNames !== s.showNames) out.push({ name: 'Names', from: onOff(s.showNames), to: onOff(draft.showNames) });
     if (draft.altLimit !== s.altLimit) out.push({ name: 'Lowest height', from: `${s.altLimit}°`, to: `${draft.altLimit}°` });
     if (draft.countdown !== s.countdown) out.push({ name: 'Countdown', from: `${s.countdown} s`, to: `${draft.countdown} s` });
+    if (draft.wrapLimit !== s.wrapLimit) out.push({ name: 'Cable wrap limit', from: `${s.wrapLimit}°`, to: `${draft.wrapLimit}°` });
     if (draft.trackMode !== s.trackMode) out.push({ name: 'Moving', from: TRACK[s.trackMode], to: TRACK[draft.trackMode] });
     const masked = (k: string) => (k ? `…${k.slice(-4)}` : 'none');
     if (draft.pirateKey.trim() !== s.pirateKey) out.push({ name: 'Weather API key', from: masked(s.pirateKey), to: masked(draft.pirateKey.trim()) });
@@ -186,6 +187,9 @@
       <input type="range" min="0" max="30" bind:value={draft.altLimit} /></label>
     <label class="field">Countdown before moving: <b>{draft.countdown} s</b>
       <input type="range" min="2" max="5" bind:value={draft.countdown} /></label>
+    <label class="field">Cable wrap limit: <b>{draft.wrapLimit}°</b> either way from home
+      <input type="range" min="90" max="540" step="15" bind:value={draft.wrapLimit} /></label>
+    <p class="dim small">Counted from the "north and level" home position. A go-to that would wind the cable further asks first and can unwind it on the way; tracking stops at the limit and offers the same.</p>
     <label class="row"><input type="radio" name="tm" value="goto" bind:group={draft.trackMode} /> Fixed-speed go-tos (safe default): the path bends at 45°; tracking by small slow go-tos</label>
     <label class="row"><input type="radio" name="tm" value="rate" bind:group={draft.trackMode} /> Variable rate (experimental): straight-line go-tos and smooth tracking</label>
     <button class="secondary sm" disabled={mount.status !== 'aux' || !!mount.slewing} onclick={testRate}>Test the rate command</button>

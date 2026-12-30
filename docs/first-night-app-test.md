@@ -31,7 +31,8 @@ once with internet before going outside.
      STOP sends the same command (MOVE rate 0). **It must stop the go-to.** If it doesn't, don't
      use go-to tonight.
    - **Crossing north:** from AZM ≈ 10°, *GoTo abs (fast)* to 350°. Does it go the short way
-     (20°) or all the way round (340°)? Watch the cable. The app assumes the short way.
+     (20°) or all the way round (340°)? Watch the cable. The app assumes the short way: its cable-wrap
+     prediction and "Unwrap" route depend on it.
 6. Pull the USB cable while moving at a low rate: the app should say it lost the telescope.
    **The motor keeps running** (that's the mount, not the app), so the power switch is the
    real emergency stop.

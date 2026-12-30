@@ -57,3 +57,17 @@ export function slewPath(from: AltAz, to: AltAz, n = 40): AltAz[] {
   }
   return pts;
 }
+
+// ---------------------------------------------------------------- cable wrap
+/**
+ * Waypoints (azimuth, 0..360) for turning `total` degrees from `startAz` the way we choose (sign of
+ * total), in steps of at most `maxStep` so that each absolute go-to (which takes the short way) goes
+ * the right way round. The last point is the end azimuth.
+ */
+export function unwrapWaypoints(startAz: number, total: number, maxStep = 150): number[] {
+  const n = Math.max(1, Math.ceil(Math.abs(total) / maxStep));
+  return Array.from({ length: n }, (_, i) => (((startAz + (total * (i + 1)) / n) % 360) + 360) % 360);
+}
+
+/** The long way round for a short-way turn `delta` (opposite sign, 360° − |delta|). */
+export const longWay = (delta: number) => delta - 360 * Math.sign(delta || 1);

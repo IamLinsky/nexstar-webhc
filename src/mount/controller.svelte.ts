@@ -4,6 +4,7 @@ import { HOME_MODEL, encToSky, fromSamples, skyToEnc, type Model, type Sample } 
 import { SkyFrame, type Site } from '../astro/sky';
 import { dAz, sep, type AltAz } from '../astro/vec';
 import { AuxMount } from './auxmount';
+import { longWay, unwrapWaypoints } from '../app/safety';
 import { SimMount } from './sim';
 import { Cancelled, GOTO_FAST_DPS, RATE_DPS, type Axis, type Dir, type MountDriver } from './types';
 
@@ -89,8 +90,34 @@ export class MountController {
   // Between position reads, carry the motion on (up to 0.6 s) so the map moves smoothly.
   private encVel = { az: 0, alt: 0 };
   private encT = 0;
+  // ------------------------------------------------------------------ cable wrap
+  /** Degrees the azimuth motor has turned since home: clockwise (seen from above) positive. */
+  azTurn = $state(0);
+  /** How far either way from home the cable may wind (Setup). */
+  wrapLimit = 270;
+  /** After "Keep tracking" at the limit: how far it may wind before asking again. */
+  wrapAllowance = 0;
+  /** Called once when tracking reaches the wrap limit (the app offers to unwrap). */
+  onWrapLimit: (t: Target) => void = () => {};
+
+  /** What a go-to to `t` would do to the wrap: the short-way turn and where that leaves it. */
+  wrapPlan(t: Target): { delta: number; after: number; afterLong: number } | null {
+    if (!this.enc) return null;
+    const e = skyToEnc(this.model, t.at(this.frame()));
+    if (!Number.isFinite(e.az)) return null;
+    const delta = dAz(this.enc.az, e.az);
+    return { delta, after: this.azTurn + delta, afterLong: this.azTurn + longWay(delta) };
+  }
+
   private setEnc(p: AltAz) {
     const now = performance.now(), prev = this.enc, dt = (now - this.encT) / 1000;
+    if (prev) {
+      // positions are read several times a second, far less than half a turn apart
+      const was = Math.abs(this.azTurn);
+      this.azTurn += dAz(prev.az, p.az);
+      if (this.joyActive && was <= this.wrapLimit && Math.abs(this.azTurn) > this.wrapLimit)
+        this.onEvent(`The cable is now wound ${Math.round(Math.abs(this.azTurn))}° ${this.azTurn > 0 ? 'clockwise' : 'anticlockwise'} from home, past the ${this.wrapLimit}° limit. Turn back the other way.`, 'warn');
+    }
     if (prev && dt > 0.05 && dt < 2) this.encVel = { az: dAz(prev.az, p.az) / dt, alt: (p.alt - prev.alt) / dt };
     else this.encVel = { az: 0, alt: 0 };
     this.enc = p;
@@ -213,7 +240,11 @@ export class MountController {
 
   // ------------------------------------------------------------------ go-to
   /** Slew to a target (fast, then slow for the last bit), then track it. Resolves when done. */
-  async goto(t: Target): Promise<boolean> {
+  /**
+   * Slew to a target (fast, then slow for the last bit), then track it. Resolves when done.
+   * unwrap: go the long way round in azimuth, so the cable unwinds on the way.
+   */
+  async goto(t: Target, opts: { unwrap?: boolean } = {}): Promise<boolean> {
     const d = this.driver;
     if (!d) return false;
     const my = ++this.op;
@@ -223,8 +254,12 @@ export class MountController {
     this.slewTarget = t;
     const start = this.enc ? encToSky(this.model, this.enc) : null;
     const far = start ? sep(start, t.at(this.frame())) : 90;
-    this.slewInfo = { name: t.name, t0: Date.now(), secs: far / GOTO_FAST_DPS + 4 };
+    const plan = opts.unwrap ? this.wrapPlan(t) : null;
+    const extra = plan ? Math.abs(longWay(plan.delta)) - Math.abs(plan.delta) : 0;
+    this.slewInfo = { name: t.name, t0: Date.now(), secs: (far + extra) / GOTO_FAST_DPS + 4 };
     try {
+      if (plan) await this.unwrapLeg(t, plan.delta, my);
+      if (my !== this.op) return false;
       // Straight line (variable rates) when that mode is on; else GOTO_FAST, which runs both axes at
       // the same speed (a 45° dog-leg). Either way a slow go-to lands it exactly.
       if (this.trackMode === 'rate') await this.rateSlew(t, my);
@@ -294,10 +329,28 @@ export class MountController {
     return { az: e.az, alt: Math.max(-2, Math.min(88, e.alt)) };
   }
 
-  private async waitArrive(my: number, timeoutS: number) {
+  /**
+   * The unwinding part of an unwrap: azimuth goes the long way round in steps of at most 150° (each
+   * absolute go-to takes the short way, so each step goes the way we want); altitude goes straight
+   * to the target meanwhile. The normal go-to then finishes from close by.
+   */
+  private async unwrapLeg(t: Target, delta: number, my: number) {
+    const d = this.driver!;
+    this.slewPhase = 'fast';
+    const wps = unwrapWaypoints(this.enc!.az, longWay(delta), 150);
+    const e = this.clampEnc(skyToEnc(this.model, t.at(this.frame())));
+    await d.gotoAxis('alt', e.alt, true);
+    for (const az of wps.slice(0, -1)) {
+      if (my !== this.op) return;
+      if (!(await d.gotoAxis('az', az, true))) throw new Error('the motors did not accept the go-to');
+      await this.waitArrive(my, 150 / GOTO_FAST_DPS * 2 + 20, ['az']);
+    }
+  }
+
+  private async waitArrive(my: number, timeoutS: number, axes: Axis[] = ['az', 'alt']) {
     const d = this.driver!;
     const t0 = performance.now();
-    const done = { az: false, alt: false };
+    const done = { az: !axes.includes('az'), alt: !axes.includes('alt') };
     while (my === this.op) {
       await sleep(400);
       if (my !== this.op) return;
@@ -337,6 +390,13 @@ export class MountController {
       while (my === this.op && this.tracking === t) {
         const now = this.frame();
         const sky = t.at(now);
+        if (Math.abs(this.azTurn) > Math.max(this.wrapLimit, this.wrapAllowance)) {
+          // following the sky has wound the cable to the limit: stop and offer to unwrap
+          await this.stop();
+          this.trackPaused = null;
+          this.onWrapLimit(t);
+          return;
+        }
         if (sky.alt < this.altLimit - 2) {
           this.onEvent(`${t.name} went too low, so tracking stopped.`, 'warn');
           await this.stop();
@@ -481,6 +541,8 @@ export class MountController {
     if (ok) {
       this.model = HOME_MODEL;
       this.enc = { az: 0, alt: 0 };
+      this.azTurn = 0; // home: the cable hangs straight
+      this.wrapAllowance = 0;
     }
     return ok;
   }

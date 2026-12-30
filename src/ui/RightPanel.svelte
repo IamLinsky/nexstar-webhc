@@ -40,9 +40,7 @@
   function goto() {
     const o = sel;
     if (!o || !gotoCheck.ok) return;
-    app.withCountdown(`Going to ${o.name}`, async () => {
-      if (await mount.goto(app.targetFor(o))) app.say(`Arrived at ${o.name}.`);
-    }, app.targetFor(o));
+    app.goTo(app.targetFor(o));
   }
 
   const speedWord = (v: number) => (v <= 3 ? 'slow' : v <= 6 ? 'medium' : 'fast');
@@ -118,6 +116,11 @@
     <div class="readout">
       {#if sky}<div>Pointing <b>{Math.round(sky.alt)}° up · {compass(sky.az)}</b></div>{/if}
       {#if mount.enc}<div class="dim small mono">Motors: Az {mount.enc.az.toFixed(3)}° · Alt {mount.enc.alt.toFixed(3)}°</div>{/if}
+      {#if mount.connected}
+        <div class="small wrapline" class:warn={Math.abs(mount.azTurn) > app.settings.wrapLimit * 0.8}>
+          Cable: {Math.abs(mount.azTurn) < 1 ? 'straight (at home)' : `wound ${Math.round(Math.abs(mount.azTurn))}° ${mount.azTurn > 0 ? 'clockwise' : 'anticlockwise'} from home`} (limit {app.settings.wrapLimit}°)
+        </div>
+      {/if}
       <div class="dim small">Arrow keys drive too (hold; two for a diagonal). Space or Esc = STOP.</div>
     </div>
   </section>

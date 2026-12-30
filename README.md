@@ -19,7 +19,6 @@ Phase 1: hardware bring-up and protocol verification.
 Phase 2: frontend planning.
 
 - [docs/frontend-plan.md](docs/frontend-plan.md): audience, platforms, reused libraries and data, flows, feature priorities, architecture, open questions
-- [mockup/](mockup/): clickable static UI mockup (fixed time, fake data, simulated mount) at <http://localhost:8000/mockup/>
 
 Phase 3: the real app (Vite + TypeScript + Svelte 5) in [src/](src/), first version for a night
 test. See [docs/first-night-app-test.md](docs/first-night-app-test.md).

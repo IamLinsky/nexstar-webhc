@@ -3,9 +3,8 @@
 A browser app that replaces the NexStar 102GT hand controller for a **child's first telescope**
 (starting / early elementary school, to be confirmed), used with an adult. Simple, friendly and informative, with the **sky map as the main screen**.
 
-Clickable mockup: [`mockup/`](../mockup/). Serve the repo root and open `/mockup/`. It uses a
-fixed date, approximate positions and a fake mount, and exists only to settle layout, flows and
-wording.
+A clickable mockup settled layout, flows and wording in Phase 2. It was deleted once the real
+app (`src/`) was ahead of it; this plan and the app are now the reference.
 
 ---
 
@@ -246,7 +245,14 @@ The 102GT is alt-az, so both axes must move at changing rates.
 - **Plan B (fallback):** GOTO_SLOW to the predicted position every 2–5 s.
 - Stop tracking on STOP, on joystick use (resume with one tap), or when the target drops below
   the limit.
-- Watch the total azimuth rotation from home and warn before cable wrap.
+- **Cable wrap:** the app counts the azimuth turn since home (clockwise positive) from the position
+  reads, and keeps it with a saved alignment. The limit is a Setup setting (default 270° either way,
+  90–540°). Before every go-to it predicts the short-way turn; if that would pass the limit it asks
+  **Unwrap** (go the long way round in steps of ≤ 150°, each an absolute go-to, so the cable unwinds
+  on the way; altitude goes straight to the target) or **Continue** (short way anyway) or Cancel.
+  Tracking stops at the limit and offers Unwrap or Keep tracking (another 45° before asking again);
+  driving past it shows a warning. The Drive tab shows the current wrap. The prediction assumes the
+  motor controller takes the short way to an absolute position (to verify: crossing-north check).
 
 ### 5.5 Manual control
 - Joystick: the deflection direction picks MOVE_POS/MOVE_NEG on each axis, and the magnitude

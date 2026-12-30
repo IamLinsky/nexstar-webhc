@@ -356,3 +356,7 @@ body:has(#aligncard) #left { visibility: hidden; }
 .wxmenu { min-width: 300px; }
 .wxmenu .wx-hours { padding: 0 10px; }
 .menu .err { color: #ff9b9b; }
+
+/* cable wrap prompt and readout */
+.wrapbox { max-width: 520px; }
+.wrapline.warn { color: var(--warn); }
